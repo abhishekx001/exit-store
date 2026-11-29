@@ -4,12 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Product } from "@/types";
-import { formatPrice, buildWhatsAppLink } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
 import { useCartStore } from "@/store/useCartStore";
 import { useUIStore } from "@/store/useUIStore";
 import { useAuthStore } from "@/store/useAuthStore";
-import { Heart, Plus, MessageCircle, ShoppingBag } from "lucide-react";
+import { Heart, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 
 interface ProductCardProps {
@@ -114,20 +114,6 @@ export function ProductCard({
             strokeWidth={1.5}
           />
         </button>
-
-        {/* WhatsApp Button as before above the card */}
-        <div className="absolute bottom-2 inset-x-2 flex justify-center z-10 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-          <a
-            href={buildWhatsAppLink(product.name, undefined, product.price)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full h-8 bg-white/95 backdrop-blur-sm hover:bg-[#25D366] hover:text-white text-ink font-mono text-[11px] uppercase font-bold rounded shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition-all border border-hair cursor-pointer"
-          >
-            <MessageCircle className="w-3.5 h-3.5 text-[#25D366] group-hover:text-white" />
-            <span>WhatsApp Now</span>
-          </a>
-        </div>
       </div>
 
       {/* Caption Content (Exact Stitch spec) */}
@@ -171,12 +157,12 @@ export function ProductCard({
           ))}
         </div>
 
-        {/* Add to Bag Button in the Card */}
+        {/* Enhanced Add to Bag Button in the Card */}
         <button
           onClick={handleQuickAdd}
-          className="mt-2.5 w-full h-8.5 rounded-[4px] bg-ink hover:bg-black text-white font-mono text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer shadow-sm"
+          className="mt-3 w-full h-10 px-4 rounded-md bg-ink hover:bg-black text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer shadow-sm hover:shadow-md"
         >
-          <ShoppingBag className="w-3.5 h-3.5" />
+          <ShoppingBag className="w-4 h-4" />
           <span>Add to Bag</span>
         </button>
       </div>
