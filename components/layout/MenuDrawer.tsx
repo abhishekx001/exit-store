@@ -55,41 +55,6 @@ export function MenuDrawer() {
                 </button>
               </div>
 
-              {/* Google Account Status */}
-              <div className="p-4 bg-paper/60 border-b border-hair flex items-center justify-between text-xs font-mono">
-                {user ? (
-                  <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-green flex-shrink-0" />
-                      <div className="flex flex-col">
-                        <span className="font-bold text-ink truncate max-w-[170px]">
-                          {user.user_metadata?.name || user.user_metadata?.full_name || "Google User"}
-                        </span>
-                        <span className="text-[10px] text-muted truncate max-w-[170px]">
-                          {user.email}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => signOut()}
-                      className="text-[10px] text-muted hover:text-red font-bold uppercase transition-colors"
-                    >
-                      Logout
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => {
-                      closeMenu();
-                      openAuthModal();
-                    }}
-                    className="w-full flex items-center justify-center gap-2 py-2 bg-ink text-white font-mono text-xs font-bold rounded-[3px] shadow-xs"
-                  >
-                    <span>SIGN IN WITH GOOGLE</span>
-                  </button>
-                )}
-              </div>
-
               {/* Category Links */}
               <div className="p-4">
                 <span className="font-mono text-[10px] uppercase text-muted tracking-mono block mb-3">
@@ -144,6 +109,23 @@ export function MenuDrawer() {
 
             {/* Bottom Service Section */}
             <div className="p-4 border-t border-hair bg-paper space-y-3">
+              {user && (
+                <div className="pb-2 border-b border-hair/60 flex items-center justify-between text-xs font-mono">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-green flex-shrink-0" />
+                    <span className="font-bold text-ink truncate max-w-[170px]">
+                      {user.user_metadata?.name || user.user_metadata?.full_name || user.email}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => signOut()}
+                    className="text-[10px] text-muted hover:text-red font-bold uppercase transition-colors shrink-0"
+                  >
+                    Logout
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-2 text-xs font-body text-ink">
                 <Link
                   href="/track-order"
