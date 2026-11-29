@@ -4,6 +4,24 @@ import { CartItem, Product, ProductVariant, Coupon } from "@/types";
 import { BRAND } from "@/lib/brand";
 import { MOCK_COUPONS } from "@/lib/mock-data";
 import { safeVibrate } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
+
+function syncCartToSupabase(cartItems: CartItem[]) {
+  try {
+    const supabase = createClient();
+    if (supabase) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session?.user) {
+          supabase.auth.updateUser({
+            data: { cart: cartItems },
+          });
+        }
+      });
+    }
+  } catch {
+    // Fallback to local storage silently
+  }
+}
 
 interface CartState {
   items: CartItem[];
@@ -23,6 +41,7 @@ interface CartState {
   getShippingFee: () => number;
   getTotal: () => number;
   getItemCount: () => number;
+  loadCartForUser: (user: any) => void;
   getFreeShippingProgress: () => { remaining: number; percentage: number };
 }
 
@@ -38,13 +57,12 @@ export const useCartStore = create<CartState>()(
           const existingIndex = state.items.findIndex(
             (i) => i.variant.id === variant.id
           );
+          let updated: CartItem[];
           if (existingIndex > -1) {
-            const updated = [...state.items];
+            updated = [...state.items];
             updated[existingIndex].quantity += quantity;
-            return { items: updated };
-          }
-          return {
-            items: [
+          } else {
+            updated = [
               ...state.items,
               {
                 variant_id: variant.id,
@@ -52,16 +70,20 @@ export const useCartStore = create<CartState>()(
                 variant,
                 quantity,
               },
-            ],
-          };
+            ];
+          }
+          syncCartToSupabase(updated);
+          return { items: updated };
         });
       },
 
       removeItem: (variantId) => {
         safeVibrate(8);
-        set((state) => ({
-          items: state.items.filter((i) => i.variant.id !== variantId),
-        }));
+        set((state) => {
+          const updated = state.items.filter((i) => i.variant.id !== variantId);
+          syncCartToSupabase(updated);
+          return { items: updated };
+        });
       },
 
       updateQuantity: (variantId, quantity) => {
@@ -69,14 +91,19 @@ export const useCartStore = create<CartState>()(
           get().removeItem(variantId);
           return;
         }
-        set((state) => ({
-          items: state.items.map((i) =>
+        set((state) => {
+          const updated = state.items.map((i) =>
             i.variant.id === variantId ? { ...i, quantity } : i
-          ),
-        }));
+          );
+          syncCartToSupabase(updated);
+          return { items: updated };
+        });
       },
 
-      clearCart: () => set({ items: [], appliedCoupon: null }),
+      clearCart: () => {
+        syncCartToSupabase([]);
+        set({ items: [], appliedCoupon: null });
+      },
 
       applyCoupon: (code) => {
         const cleaned = code.trim().toUpperCase();
@@ -116,34 +143,41 @@ export const useCartStore = create<CartState>()(
       },
 
       getShippingFee: () => {
-        const subtotal = get().getSubtotal();
-        if (subtotal === 0 || subtotal >= BRAND.freeShippingThreshold) {
-          return 0;
-        }
-        return 149;
+        return 0;
       },
 
       getTotal: () => {
         const subtotal = get().getSubtotal();
         if (subtotal === 0) return 0;
         const discount = get().getDiscount();
-        const shipping = get().getShippingFee();
-        return Math.max(0, subtotal - discount + shipping);
+        return Math.max(0, subtotal - discount);
       },
 
       getItemCount: () => {
         return get().items.reduce((sum, item) => sum + item.quantity, 0);
       },
 
-      getFreeShippingProgress: () => {
-        const subtotal = get().getSubtotal();
-        const target = BRAND.freeShippingThreshold;
-        if (subtotal >= target) {
-          return { remaining: 0, percentage: 100 };
+      loadCartForUser: (user) => {
+        if (!user) return;
+        const remoteCart = user.user_metadata?.cart;
+        if (Array.isArray(remoteCart) && remoteCart.length > 0) {
+          set((state) => {
+            if (state.items.length === 0) {
+              return { items: remoteCart };
+            }
+            const merged = [...state.items];
+            remoteCart.forEach((remoteItem: CartItem) => {
+              if (!merged.some((local) => local.variant.id === remoteItem.variant.id)) {
+                merged.push(remoteItem);
+              }
+            });
+            return { items: merged };
+          });
         }
-        const remaining = target - subtotal;
-        const percentage = Math.min(100, Math.round((subtotal / target) * 100));
-        return { remaining, percentage };
+      },
+
+      getFreeShippingProgress: () => {
+        return { remaining: 0, percentage: 0 };
       },
     }),
     {

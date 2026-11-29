@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Heart } from "lucide-react";
 
 export default function SavedPage() {
   const { items, clearFavourites } = useFavouritesStore();
+  const { user, openAuthModal } = useAuthStore();
 
   return (
     <div className="min-h-[100dvh] pb-24 bg-white text-ink">
@@ -33,7 +35,25 @@ export default function SavedPage() {
       </div>
 
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-10 pt-6 sm:pt-10">
-        {items.length === 0 ? (
+        {!user ? (
+          <div className="py-20 text-center font-body text-xs text-muted space-y-4">
+            <div className="w-16 h-16 rounded-full bg-paper flex items-center justify-center text-muted mx-auto">
+              <Heart className="w-8 h-8 text-red" />
+            </div>
+            <h2 className="font-display font-bold text-xl text-ink uppercase">
+              Sign in to View Your Wishlist
+            </h2>
+            <p className="max-w-xs mx-auto">
+              Please sign in with your Google account to save and access your favourite garments across devices.
+            </p>
+            <button
+              onClick={() => openAuthModal("favourite")}
+              className="bg-ink hover:bg-ink/90 text-white font-mono text-xs font-bold px-8 py-3 rounded-[4px] uppercase tracking-wider inline-block transition-colors"
+            >
+              Sign In with Google
+            </button>
+          </div>
+        ) : items.length === 0 ? (
           <div className="py-20 text-center font-body text-xs text-muted space-y-4">
             <div className="w-16 h-16 rounded-full bg-paper flex items-center justify-center text-muted mx-auto">
               <Heart className="w-8 h-8" />

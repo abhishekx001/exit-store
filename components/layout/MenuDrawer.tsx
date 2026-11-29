@@ -5,11 +5,13 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ArrowRight, MessageCircle, HelpCircle, Package, ShieldCheck } from "lucide-react";
 import { useUIStore } from "@/store/useUIStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { BRAND, BRAND_NAME, BRAND_RED } from "@/lib/brand";
 
 export function MenuDrawer() {
   const { isMenuOpen, closeMenu } = useUIStore();
+  const { user, openAuthModal, signOut } = useAuthStore();
 
   return (
     <AnimatePresence>
@@ -51,6 +53,41 @@ export function MenuDrawer() {
                 >
                   <X className="w-5 h-5" />
                 </button>
+              </div>
+
+              {/* Google Account Status */}
+              <div className="p-4 bg-paper/60 border-b border-hair flex items-center justify-between text-xs font-mono">
+                {user ? (
+                  <div className="flex items-center justify-between w-full">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-green flex-shrink-0" />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-ink truncate max-w-[170px]">
+                          {user.user_metadata?.name || user.user_metadata?.full_name || "Google User"}
+                        </span>
+                        <span className="text-[10px] text-muted truncate max-w-[170px]">
+                          {user.email}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => signOut()}
+                      className="text-[10px] text-muted hover:text-red font-bold uppercase transition-colors"
+                    >
+                      Logout
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      closeMenu();
+                      openAuthModal();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 py-2 bg-ink text-white font-mono text-xs font-bold rounded-[3px] shadow-xs"
+                  >
+                    <span>SIGN IN WITH GOOGLE</span>
+                  </button>
+                )}
               </div>
 
               {/* Category Links */}
@@ -140,7 +177,7 @@ export function MenuDrawer() {
               </div>
 
               <div className="pt-2 border-t border-hair/60 text-[11px] font-mono text-muted">
-                Free delivery on prepaid orders over ₹999.
+                Pan-India express courier dispatch.
               </div>
             </div>
           </motion.div>

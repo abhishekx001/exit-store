@@ -11,10 +11,10 @@ export function TrustBar() {
           <div className="flex flex-col items-center gap-1">
             <Truck className="w-5 h-5 sm:w-6 sm:h-6 text-ink" strokeWidth={1.5} />
             <span className="font-mono text-xs sm:text-sm font-bold uppercase text-ink">
-              Free Ship
+              Express Shipping
             </span>
             <span className="font-body text-[11px] sm:text-xs text-muted">
-              Orders over ₹999
+              Pan-India Dispatch
             </span>
           </div>
 

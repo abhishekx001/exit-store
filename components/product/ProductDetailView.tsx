@@ -7,11 +7,13 @@ import { useRouter } from "next/navigation";
 import { SizeGuideModal } from "@/components/product/SizeGuideModal";
 import { ProductCard } from "@/components/product/ProductCard";
 import { useCartStore } from "@/store/useCartStore";
+import { useUIStore } from "@/store/useUIStore";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { formatPrice, buildWhatsAppLink } from "@/lib/utils";
 import { BRAND, BRAND_NAME, BRAND_RED } from "@/lib/brand";
 import { toast } from "sonner";
-import { Heart, Plus, Minus, ArrowLeft, MessageCircle, Check } from "lucide-react";
+import { Heart, Plus, Minus, ArrowLeft, MessageCircle, Check, ShoppingBag } from "lucide-react";
 import { Product } from "@/types";
 
 interface ProductDetailViewProps {
@@ -31,18 +33,33 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
   const [openAccordion, setOpenAccordion] = useState<string | null>(null);
 
   const { addItem } = useCartStore();
+  const { openCart } = useUIStore();
   const { isFavourite, toggleFavourite } = useFavouritesStore();
+  const { user, openAuthModal } = useAuthStore();
   const favorited = isFavourite(product.id);
 
   const selectedVariant =
     product.variants.find((v) => v.size === selectedSize) ||
     product.variants[0];
 
+  const handleToggleFav = () => {
+    if (!user) {
+      openAuthModal("favourite");
+      return;
+    }
+    toggleFavourite(product);
+  };
+
   const handleAddToCart = () => {
+    if (!user) {
+      openAuthModal("bag");
+      return;
+    }
     if (!selectedVariant) return;
     addItem(product, selectedVariant, 1);
     setAddedAnimation(true);
     toast.success(`Added ${product.name} (${selectedSize}) to bag`);
+    openCart();
     setTimeout(() => setAddedAnimation(false), 1600);
   };
 
@@ -89,7 +106,7 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
 
               {/* Top-right Heart Icon */}
               <button
-                onClick={() => toggleFavourite(product)}
+                onClick={handleToggleFav}
                 aria-label="Add to wishlist"
                 className="absolute top-3 right-3 w-10 h-10 rounded-lg bg-white/90 text-ink flex items-center justify-center active:scale-95 transition-transform z-10 shadow-sm"
               >
@@ -246,34 +263,43 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
             {/* Hairline Divider */}
             <div className="w-full h-px bg-hair" />
 
-            {/* Desktop WhatsApp Booking & Wishlist Row */}
+            {/* Desktop Action Buttons: ADD TO BAG + WHATSAPP + WISHLIST */}
             <div className="hidden sm:flex flex-col gap-3 px-4 sm:px-0 py-4">
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => toggleFavourite(product)}
-                  className="flex items-center justify-center gap-2 h-12 px-5 rounded-lg bg-paper text-ink font-mono font-bold text-xs uppercase hover:bg-tile transition-colors border border-hair"
+                  onClick={handleAddToCart}
+                  className="flex-1 h-12 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-ink hover:bg-black text-white shadow-md active:scale-98 transition-all cursor-pointer"
                 >
-                  <Heart
-                    className={`w-4 h-4 ${favorited ? "fill-red text-red" : "text-ink"}`}
-                  />
-                  <span>{favorited ? "Saved" : "Wishlist"}</span>
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>{addedAnimation ? "ADDED TO BAG ✓" : `ADD TO BAG • ${formatPrice(product.price)}`}</span>
                 </button>
 
                 <a
                   href={buildWhatsAppLink(product.name, selectedSize, product.price)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 h-12 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-md active:scale-95 transition-all cursor-pointer"
+                  className="h-12 px-5 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-md active:scale-98 transition-all cursor-pointer"
+                  title="Direct 1-Click WhatsApp Booking"
                 >
-                  <MessageCircle className="w-5 h-5 fill-white text-white" />
-                  <span>BOOK ON WHATSAPP ({formatPrice(product.price)})</span>
+                  <MessageCircle className="w-4 h-4 fill-white text-white" />
+                  <span>WhatsApp</span>
                 </a>
+
+                <button
+                  onClick={handleToggleFav}
+                  aria-label="Wishlist"
+                  className="w-12 h-12 rounded-lg bg-paper text-ink flex items-center justify-center hover:bg-tile transition-colors border border-hair"
+                >
+                  <Heart
+                    className={`w-4 h-4 ${favorited ? "fill-red text-red" : "text-ink"}`}
+                  />
+                </button>
               </div>
 
               <div className="flex items-center justify-between text-[11px] font-mono text-muted px-1">
-                <span>✓ Direct WhatsApp Booking</span>
-                <span>✓ Size &amp; Stock Check</span>
-                <span>✓ Free COD / UPI</span>
+                <span>✓ Added items sync to Bag</span>
+                <span>✓ Instant WhatsApp Checkout</span>
+                <span>✓ COD Available</span>
               </div>
             </div>
 
@@ -348,7 +374,7 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
                 {openAccordion === "delivery" && (
                   <div className="px-4 sm:px-0 pb-3.5">
                     <p className="font-body text-xs text-muted leading-relaxed">
-                      Free express shipping across India in 2–4 business days. Easy 7-day doorstep size exchange or return.
+                      Express courier delivery across India in 2–4 business days. Easy 7-day doorstep size exchange or return.
                     </p>
                   </div>
                 )}
@@ -391,12 +417,12 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
         )}
       </div>
 
-      {/* Sticky Bottom Action Bar for Mobile: 1-Click WhatsApp Booking */}
+      {/* Sticky Bottom Action Bar for Mobile */}
       <div className="fixed bottom-0 inset-x-0 z-40 w-full bg-white/95 backdrop-blur-xl border-t border-hair lg:hidden pb-safe">
-        <div className="flex items-center gap-2.5 px-4 py-2.5">
+        <div className="flex items-center gap-2 px-3 py-2.5">
           <button
-            onClick={() => toggleFavourite(product)}
-            className="flex items-center justify-center gap-1.5 h-11 px-3.5 rounded-lg bg-paper text-ink font-mono font-bold text-xs uppercase active:scale-95 transition-transform border border-hair"
+            onClick={handleToggleFav}
+            className="flex items-center justify-center w-11 h-11 rounded-lg bg-paper text-ink active:scale-95 transition-transform border border-hair shrink-0"
             type="button"
             aria-label="Wishlist"
           >
@@ -405,14 +431,22 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
             />
           </button>
 
+          <button
+            onClick={handleAddToCart}
+            className="flex-1 h-11 rounded-lg bg-ink text-white font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-md"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>{addedAnimation ? "ADDED ✓" : `ADD TO BAG • ${formatPrice(product.price)}`}</span>
+          </button>
+
           <a
             href={buildWhatsAppLink(product.name, selectedSize, product.price)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 h-11 rounded-lg text-white font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] shadow-md"
+            className="w-11 h-11 rounded-lg bg-[#25D366] text-white flex items-center justify-center shadow-md active:scale-95 transition-all shrink-0"
+            title="Book on WhatsApp"
           >
-            <MessageCircle className="w-4 h-4 fill-white text-white" />
-            <span>BOOK ON WHATSAPP ({formatPrice(product.price)})</span>
+            <MessageCircle className="w-5 h-5 fill-white text-white" />
           </a>
         </div>
       </div>

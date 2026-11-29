@@ -16,13 +16,11 @@ export default function CartPage() {
     getSubtotal,
     getShippingFee,
     getTotal,
-    getFreeShippingProgress,
   } = useCartStore();
 
   const subtotal = getSubtotal();
   const shipping = getShippingFee();
   const total = getTotal();
-  const { remaining, percentage } = getFreeShippingProgress();
 
   if (items.length === 0) {
     return (
@@ -65,24 +63,6 @@ export default function CartPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14">
           {/* Left Column: Items */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Free Shipping Bar with Red Accent */}
-            <div className="p-4 bg-paper rounded-[4px] border border-hair font-mono text-xs text-muted">
-              <div className="flex justify-between mb-2">
-                <span className="font-bold text-ink">
-                  {remaining === 0
-                    ? "🎉 Free shipping unlocked!"
-                    : `Add ${formatPrice(remaining)} more for free shipping`}
-                </span>
-                <span>{percentage}%</span>
-              </div>
-              <div className="w-full h-1.5 bg-hair rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-red transition-all duration-300"
-                  style={{ width: `${percentage}%` }}
-                />
-              </div>
-            </div>
-
             <div className="divide-y divide-hair border-y border-hair">
               {items.map((item) => (
                 <div key={item.variant.id} className="py-5 flex gap-4 sm:gap-6">
@@ -166,13 +146,6 @@ export default function CartPage() {
                 <div className="flex justify-between text-muted">
                   <span>Subtotal</span>
                   <span className="text-ink font-bold">{formatPrice(subtotal)}</span>
-                </div>
-
-                <div className="flex justify-between text-muted">
-                  <span>Delivery</span>
-                  <span className={shipping === 0 ? "text-green font-bold" : "text-ink"}>
-                    {shipping === 0 ? "FREE" : formatPrice(shipping)}
-                  </span>
                 </div>
 
                 <div className="pt-3 border-t border-hair flex justify-between text-sm font-bold text-ink">

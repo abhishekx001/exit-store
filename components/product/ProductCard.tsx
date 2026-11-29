@@ -7,7 +7,9 @@ import { Product } from "@/types";
 import { formatPrice, buildWhatsAppLink } from "@/lib/utils";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
 import { useCartStore } from "@/store/useCartStore";
-import { Heart, Plus, MessageCircle } from "lucide-react";
+import { useUIStore } from "@/store/useUIStore";
+import { useAuthStore } from "@/store/useAuthStore";
+import { Heart, Plus, MessageCircle, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 
 interface ProductCardProps {
@@ -21,6 +23,8 @@ export function ProductCard({
 }: ProductCardProps) {
   const { isFavourite, toggleFavourite } = useFavouritesStore();
   const { addItem } = useCartStore();
+  const { openCart } = useUIStore();
+  const { user, openAuthModal } = useAuthStore();
   const favorited = isFavourite(product.id);
 
   const primaryImage =
@@ -30,16 +34,25 @@ export function ProductCard({
   const handleToggleFav = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!user) {
+      openAuthModal("favourite");
+      return;
+    }
     toggleFavourite(product);
   };
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!user) {
+      openAuthModal("bag");
+      return;
+    }
     const defaultVariant = product.variants.find((v) => v.stock > 0) || product.variants[0];
     if (defaultVariant) {
       addItem(product, defaultVariant, 1);
       toast.success(`Added ${product.name} (${defaultVariant.size}) to bag`);
+      openCart();
     }
   };
 
@@ -102,17 +115,17 @@ export function ProductCard({
           />
         </button>
 
-        {/* Book on WhatsApp Quick Button */}
+        {/* WhatsApp Button as before above the card */}
         <div className="absolute bottom-2 inset-x-2 flex justify-center z-10 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           <a
             href={buildWhatsAppLink(product.name, undefined, product.price)}
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="w-full h-8 bg-white/95 backdrop-blur-sm hover:bg-[#25D366] hover:text-white text-ink font-mono text-[11px] uppercase font-bold rounded shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition-all border border-hair"
+            className="w-full h-8 bg-white/95 backdrop-blur-sm hover:bg-[#25D366] hover:text-white text-ink font-mono text-[11px] uppercase font-bold rounded shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition-all border border-hair cursor-pointer"
           >
             <MessageCircle className="w-3.5 h-3.5 text-[#25D366] group-hover:text-white" />
-            <span>Book on WhatsApp</span>
+            <span>WhatsApp Now</span>
           </a>
         </div>
       </div>
@@ -157,6 +170,15 @@ export function ProductCard({
             </span>
           ))}
         </div>
+
+        {/* Add to Bag Button in the Card */}
+        <button
+          onClick={handleQuickAdd}
+          className="mt-2.5 w-full h-8.5 rounded-[4px] bg-ink hover:bg-black text-white font-mono text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-98 transition-all cursor-pointer shadow-sm"
+        >
+          <ShoppingBag className="w-3.5 h-3.5" />
+          <span>Add to Bag</span>
+        </button>
       </div>
     </article>
   );

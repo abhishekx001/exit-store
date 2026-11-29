@@ -19,13 +19,11 @@ export function CartDrawer() {
     getSubtotal,
     getShippingFee,
     getTotal,
-    getFreeShippingProgress,
   } = useCartStore();
 
   const subtotal = getSubtotal();
   const shipping = getShippingFee();
   const total = getTotal();
-  const { remaining, percentage } = getFreeShippingProgress();
 
   const handleCheckout = () => {
     closeCart();
@@ -69,24 +67,6 @@ export function CartDrawer() {
               >
                 <X className="w-5 h-5" />
               </button>
-            </div>
-
-            {/* Free Shipping Progress */}
-            <div className="px-5 py-3 bg-paper border-b border-hair font-mono text-[11px] text-muted">
-              <div className="flex justify-between mb-1.5">
-                <span className="font-bold text-ink">
-                  {remaining === 0
-                    ? "✓ Free shipping unlocked"
-                    : `Add ${formatPrice(remaining)} for free delivery`}
-                </span>
-                <span>{percentage}%</span>
-              </div>
-              <div className="w-full h-1 bg-hair rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-red transition-all duration-300"
-                  style={{ width: `${percentage}%` }}
-                />
-              </div>
             </div>
 
             {/* Items List */}
@@ -190,12 +170,6 @@ export function CartDrawer() {
                   <div className="flex justify-between text-muted">
                     <span>Subtotal</span>
                     <span className="text-ink font-bold">{formatPrice(subtotal)}</span>
-                  </div>
-                  <div className="flex justify-between text-muted">
-                    <span>Shipping</span>
-                    <span className={shipping === 0 ? "text-green font-bold" : "text-ink"}>
-                      {shipping === 0 ? "FREE" : formatPrice(shipping)}
-                    </span>
                   </div>
                   <div className="flex justify-between text-sm font-bold text-ink pt-2 border-t border-hair/60">
                     <span>Total</span>

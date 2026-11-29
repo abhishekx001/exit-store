@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, LayoutGrid, Heart, ShoppingBag, User } from "lucide-react";
+import { Home, LayoutGrid, Heart, ShoppingBag } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
 import { useUIStore } from "@/store/useUIStore";
@@ -45,7 +45,6 @@ export function BottomTabBar() {
 
   const isHome = pathname === "/";
   const isWishlist = pathname === "/saved";
-  const isAccount = pathname.startsWith("/account");
   const isShop = pathname.startsWith("/shop") || pathname.startsWith("/category");
 
   return (
@@ -58,7 +57,7 @@ export function BottomTabBar() {
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 backdrop-blur-md border-t border-hair pb-safe"
         >
-          <div className="grid grid-cols-5 h-14 items-center">
+          <div className="grid grid-cols-4 h-14 items-center">
             {/* 1. Home */}
             <Link
               href="/"
@@ -120,19 +119,6 @@ export function BottomTabBar() {
               </div>
               <span>Bag</span>
             </button>
-
-            {/* 5. Account */}
-            <Link
-              href="/account"
-              className={cn(
-                "flex flex-col items-center justify-center gap-0.5 text-[10px] font-body transition-colors",
-                isAccount ? "text-red font-semibold" : "text-muted hover:text-ink"
-              )}
-            >
-              <User className="w-5 h-5" strokeWidth={1.5} />
-              <span>Account</span>
-              {isAccount && <span className="w-1 h-1 bg-red rounded-full mt-[-2px]" />}
-            </Link>
           </div>
         </motion.nav>
       )}

@@ -25,7 +25,7 @@ export const BRAND = {
   supportEmail: "support@exitstore.in",
   
   // Policies & Shipping
-  freeShippingThreshold: 999,
+  shippingFee: 0,
   currencySymbol: "₹",
   currencyCode: "INR",
   codAvailable: true,
@@ -45,7 +45,7 @@ export const BRAND = {
   
   // Announcements
   announcements: [
-    "Free delivery over ₹999 · COD available",
+    "Express Courier Dispatch · COD Available Across India",
     "Drop 2026 Live · Min 40% to 70% Off Deals",
     "Easy 7-day doorstep size exchanges",
   ],

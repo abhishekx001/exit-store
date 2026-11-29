@@ -9,6 +9,7 @@ import { BRAND, BRAND_NAME, BRAND_RED } from "@/lib/brand";
 import { useCartStore } from "@/store/useCartStore";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
 import { useUIStore } from "@/store/useUIStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ export function Navbar() {
 
   const cartCount = useCartStore((s) => s.getItemCount());
   const favCount = useFavouritesStore((s) => s.items.length);
+  const { user, openAuthModal, signOut } = useAuthStore();
 
   const { openSearch, openCart, openMenu, isMenuOpen, closeMenu } = useUIStore();
 
@@ -58,25 +60,36 @@ export function Navbar() {
             </span>
           </Link>
 
-          {/* Center: Modern Minimal Capsule Navigation */}
-          <nav className="flex items-center gap-1 xl:gap-1.5 font-body">
+          {/* Center: Modern Styled Capsule Navigation Bar */}
+          <nav className="flex items-center gap-1.5 xl:gap-2 font-body p-1 bg-[#F4F2ED] rounded-full border border-black/[0.06] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)]">
             {NAV_CHIPS.map((chip) => {
               const isActive = pathname === chip.href;
+              const isNewIn = chip.label === "New In";
               return (
                 <Link
                   key={chip.label}
                   href={chip.href}
                   className={cn(
-                    "px-3.5 py-1.5 rounded-full text-xs font-medium tracking-tight transition-all duration-150",
+                    "px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-tight transition-all duration-200 flex items-center gap-1.5",
                     chip.isSale
-                      ? "text-red font-semibold bg-red/5 hover:bg-red/10 flex items-center gap-1.5"
+                      ? isActive
+                        ? "bg-red text-white shadow-xs font-bold"
+                        : "bg-red/10 text-red hover:bg-red hover:text-white font-bold"
                       : isActive
-                      ? "bg-ink text-white font-semibold shadow-xs"
-                      : "text-ink/75 hover:text-ink hover:bg-paper"
+                      ? "bg-ink text-white shadow-sm font-bold"
+                      : "bg-white text-ink/80 hover:text-ink hover:bg-white hover:shadow-xs hover:scale-[1.02] border border-black/[0.04]"
                   )}
                 >
-                  {chip.isSale && (
+                  {isNewIn && !isActive && (
                     <span className="w-1.5 h-1.5 rounded-full bg-red animate-pulse" />
+                  )}
+                  {chip.isSale && (
+                    <span
+                      className={cn(
+                        "w-1.5 h-1.5 rounded-full",
+                        isActive ? "bg-white" : "bg-red animate-pulse"
+                      )}
+                    />
                   )}
                   {chip.label}
                 </Link>
@@ -123,14 +136,35 @@ export function Navbar() {
               )}
             </button>
 
-            {/* Account Icon */}
-            <Link
-              href="/account"
-              className="p-2 text-ink hover:text-red transition-colors"
-              aria-label="Account"
-            >
-              <User className="w-5 h-5" strokeWidth={1.5} />
-            </Link>
+            {/* Google Auth / Profile Action */}
+            {user ? (
+              <div className="flex items-center gap-2">
+                <div
+                  className="flex items-center gap-1.5 px-2.5 py-1 bg-paper rounded-full text-xs font-mono text-ink border border-hair"
+                  title={user.email}
+                >
+                  <span className="w-2 h-2 rounded-full bg-green" />
+                  <span className="max-w-[80px] truncate font-bold">
+                    {user.user_metadata?.name || user.user_metadata?.full_name?.split(" ")[0] || "User"}
+                  </span>
+                </div>
+                <button
+                  onClick={() => signOut()}
+                  className="text-[10px] font-mono text-muted hover:text-red transition-colors uppercase font-bold"
+                  title="Sign out"
+                >
+                  Logout
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => openAuthModal()}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ink text-white font-mono text-xs font-bold hover:bg-ink/90 shadow-xs transition-all"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>SIGN IN</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -206,26 +240,37 @@ export function Navbar() {
           </button>
         </div>
 
-        {/* ROW 3: Modern Borderless Horizontal Capsule Nav */}
-        <div className="w-full bg-white border-b border-hair/50 py-2">
-          <div className="overflow-x-auto scrollbar-none px-3.5 flex items-center gap-1.5">
+        {/* ROW 3: Modern Horizontal Capsule Nav with Styled Backgrounds */}
+        <div className="w-full bg-[#FAF9F6] border-b border-hair/70 py-2">
+          <div className="overflow-x-auto scrollbar-none px-3.5 flex items-center gap-2">
             {NAV_CHIPS.map((chip) => {
               const isActive = pathname === chip.href;
+              const isNewIn = chip.label === "New In";
               return (
                 <Link
                   key={chip.label}
                   href={chip.href}
                   className={cn(
-                    "flex-shrink-0 px-3.5 py-1 rounded-full text-xs font-medium tracking-tight whitespace-nowrap transition-all duration-150",
+                    "flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-tight whitespace-nowrap transition-all duration-200 flex items-center gap-1.5 border",
                     chip.isSale
-                      ? "bg-red/10 text-red font-semibold hover:bg-red/15 flex items-center gap-1.5"
+                      ? isActive
+                        ? "bg-red text-white border-red shadow-xs font-bold"
+                        : "bg-red/10 text-red border-red/25 hover:bg-red hover:text-white font-bold"
                       : isActive
-                      ? "bg-ink text-white font-semibold shadow-xs"
-                      : "bg-paper/90 text-ink/80 hover:bg-tile hover:text-ink"
+                      ? "bg-ink text-white border-ink shadow-xs font-bold"
+                      : "bg-white text-ink/85 border-hair hover:border-ink/40 shadow-xs"
                   )}
                 >
+                  {isNewIn && !isActive && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-red animate-pulse" />
+                  )}
                   {chip.isSale && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-red" />
+                    <span
+                      className={cn(
+                        "w-1.5 h-1.5 rounded-full",
+                        isActive ? "bg-white" : "bg-red"
+                      )}
+                    />
                   )}
                   {chip.label}
                 </Link>

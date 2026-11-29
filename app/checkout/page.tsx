@@ -134,7 +134,7 @@ export default function CheckoutPage() {
             <div className="grid grid-cols-3 gap-3 p-4 bg-paper/60 rounded-lg border border-hair text-center font-mono text-[11px] text-muted">
               <div className="flex flex-col items-center gap-1">
                 <Truck className="w-4 h-4 text-ink" />
-                <span>Free Express Shipping</span>
+                <span>Express Courier Shipping</span>
               </div>
               <div className="flex flex-col items-center gap-1">
                 <ShieldCheck className="w-4 h-4 text-ink" />
@@ -200,12 +200,6 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-muted">
                   <span>Subtotal</span>
                   <span className="text-ink font-bold">{formatPrice(subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-muted">
-                  <span>Shipping</span>
-                  <span className={shipping === 0 ? "text-green font-bold" : "text-ink"}>
-                    {shipping === 0 ? "FREE" : formatPrice(shipping)}
-                  </span>
                 </div>
                 <div className="flex justify-between text-sm font-bold text-ink pt-2 border-t border-hair">
                   <span>Total Due</span>

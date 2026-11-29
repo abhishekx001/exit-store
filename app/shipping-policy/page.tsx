@@ -32,9 +32,9 @@ export default function ShippingPolicyPage() {
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-text font-display">3. Free Shipping Threshold</h2>
+          <h2 className="text-base font-bold text-text font-display">3. Shipping &amp; Delivery Fee</h2>
           <p>
-            Complimentary express delivery is automatically applied at checkout for all bag subtotals of ₹{BRAND.freeShippingThreshold} and above. A flat nominal shipping charge of ₹149 applies to smaller orders.
+            We provide reliable pan-India courier delivery on all orders with zero additional shipping charges at checkout.
           </p>
         </section>
 

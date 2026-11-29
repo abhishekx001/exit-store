@@ -9,6 +9,8 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { SearchModal } from "@/components/search/SearchModal";
 import { BottomTabBar } from "@/components/layout/BottomTabBar";
 import { IntroOverlay } from "@/components/home/IntroOverlay";
+import { AuthModal } from "@/components/auth/AuthModal";
+import { AuthInitializer } from "@/components/auth/AuthInitializer";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
@@ -64,6 +66,8 @@ export default function RootLayout({
           <MenuDrawer />
           <CartDrawer />
           <SearchModal />
+          <AuthModal />
+          <AuthInitializer />
 
           {/* Mobile Bottom Tab Bar */}
           <BottomTabBar />

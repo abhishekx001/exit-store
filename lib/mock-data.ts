@@ -35,7 +35,7 @@ export const MOCK_CATEGORIES: Category[] = [
     "image_url": "/images/shirts/1-1199.jpeg",
     "sort_order": 4,
     "is_active": true,
-    "item_count": 3
+    "item_count": 5
   },
   {
     "id": "cat-sale",
@@ -2784,6 +2784,130 @@ export const MOCK_PRODUCTS: Product[] = [
       "color": "Natural Weave",
       "color_hex": "#EAE6DF",
       "sku": "SHR-03-L",
+      "stock": 12
+    }
+  ]
+,
+  category: MOCK_CATEGORIES[3],
+},
+{
+  "id": "prod-shirt-04",
+  "name": "Structured Relaxed Resort Shirt",
+  "slug": "resort-shirt-04",
+  "description": "Structured Relaxed Resort Shirt featuring camp collar, relaxed resort drape, and open weave texture suited for all-day breathability.",
+  "fabric": "Pure Flax Linen & Combed Cotton Blend.",
+  "care": "Hand wash cold or gentle machine wash.",
+  "category_id": "cat-shirts",
+  "price": 1199,
+  "compare_at_price": 2099,
+  "discount_percent": 43,
+  "tags": [
+    "Structured Fit • Classic",
+    "shirts",
+    "camp-collar",
+    "resort"
+  ],
+  "is_featured": true,
+  "is_new": true,
+  "is_bestseller": false,
+  "is_active": true,
+  "created_at": "2026-03-04T10:00:00Z",
+  "images": [
+    {
+      "id": "img-shirt-04-1",
+      "url": "/images/shirts/4-1199.jpeg",
+      "alt": "Structured Relaxed Resort Shirt",
+      "sort_order": 1
+    },
+    {
+      "id": "img-shirt-04-2",
+      "url": "/images/shirts/4.1.jpeg",
+      "alt": "Structured Relaxed Resort Shirt - Detail Angle",
+      "sort_order": 2
+    }
+  ],
+  "variants": [
+    {
+      "id": "var-shrt-04-s",
+      "size": "S",
+      "color": "Natural Weave",
+      "color_hex": "#EAE6DF",
+      "sku": "SHR-04-S",
+      "stock": 8
+    },
+    {
+      "id": "var-shrt-04-m",
+      "size": "M",
+      "color": "Natural Weave",
+      "color_hex": "#EAE6DF",
+      "sku": "SHR-04-M",
+      "stock": 16
+    },
+    {
+      "id": "var-shrt-04-l",
+      "size": "L",
+      "color": "Natural Weave",
+      "color_hex": "#EAE6DF",
+      "sku": "SHR-04-L",
+      "stock": 12
+    }
+  ]
+,
+  category: MOCK_CATEGORIES[3],
+},
+{
+  "id": "prod-shirt-05",
+  "name": "Cuban Collar Relaxed Shirt",
+  "slug": "resort-shirt-05",
+  "description": "Cuban Collar Relaxed Shirt featuring camp collar, relaxed resort drape, and open weave texture suited for all-day breathability.",
+  "fabric": "Pure Flax Linen & Combed Cotton Blend.",
+  "care": "Hand wash cold or gentle machine wash.",
+  "category_id": "cat-shirts",
+  "price": 1199,
+  "compare_at_price": 2099,
+  "discount_percent": 43,
+  "tags": [
+    "Cuban Collar • Neutral",
+    "shirts",
+    "camp-collar",
+    "resort"
+  ],
+  "is_featured": true,
+  "is_new": true,
+  "is_bestseller": false,
+  "is_active": true,
+  "created_at": "2026-03-05T10:00:00Z",
+  "images": [
+    {
+      "id": "img-shirt-05-1",
+      "url": "/images/shirts/5-1199.jpeg",
+      "alt": "Cuban Collar Relaxed Shirt",
+      "sort_order": 1
+    }
+  ],
+  "variants": [
+    {
+      "id": "var-shrt-05-s",
+      "size": "S",
+      "color": "Natural Weave",
+      "color_hex": "#EAE6DF",
+      "sku": "SHR-05-S",
+      "stock": 8
+    },
+    {
+      "id": "var-shrt-05-m",
+      "size": "M",
+      "color": "Natural Weave",
+      "color_hex": "#EAE6DF",
+      "sku": "SHR-05-M",
+      "stock": 16
+    },
+    {
+      "id": "var-shrt-05-l",
+      "size": "L",
+      "color": "Natural Weave",
+      "color_hex": "#EAE6DF",
+      "sku": "SHR-05-L",
       "stock": 12
     }
   ]

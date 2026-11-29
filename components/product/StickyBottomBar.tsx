@@ -34,8 +34,8 @@ export function StickyBottomBar({
             </span>
           )}
         </div>
-        <span className="text-[10px] font-mono text-green leading-none">
-          Free Delivery
+        <span className="text-[10px] font-mono text-muted leading-none">
+          Express Dispatch
         </span>
       </div>
 
