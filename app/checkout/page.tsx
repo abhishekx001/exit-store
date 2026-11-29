@@ -138,7 +138,7 @@ export default function CheckoutPage() {
               </div>
               <div className="flex flex-col items-center gap-1">
                 <ShieldCheck className="w-4 h-4 text-ink" />
-                <span>Cash on Delivery</span>
+                <span>Verified Quality</span>
               </div>
               <div className="flex flex-col items-center gap-1">
                 <RefreshCw className="w-4 h-4 text-ink" />

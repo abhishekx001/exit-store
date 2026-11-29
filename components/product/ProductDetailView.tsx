@@ -299,7 +299,7 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
               <div className="flex items-center justify-between text-[11px] font-mono text-muted px-1">
                 <span>✓ Added items sync to Bag</span>
                 <span>✓ Instant WhatsApp Checkout</span>
-                <span>✓ COD Available</span>
+                <span>✓ Express Dispatch</span>
               </div>
             </div>
 
@@ -393,7 +393,7 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
                 <span>Order on WhatsApp</span>
               </a>
               <span className="font-body text-[11px] text-muted">
-                Instant COD support
+                Fast Courier Support
               </span>
             </div>
           </div>

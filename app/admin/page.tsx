@@ -18,7 +18,7 @@ export default function AdminDashboardPage() {
       total: 3299,
       status: "confirmed",
       itemsCount: 2,
-      payment: "COD",
+      payment: "Prepaid",
       date: "Today, 10:45 AM",
     },
     {
@@ -38,7 +38,7 @@ export default function AdminDashboardPage() {
       total: 4998,
       status: "delivered",
       itemsCount: 3,
-      payment: "COD",
+      payment: "Prepaid",
       date: "3 days ago",
     },
   ]);

@@ -172,7 +172,7 @@ export function MenuDrawer() {
                   className="flex items-center gap-2.5 text-ink/80 hover:text-ink py-1"
                 >
                   <ShieldCheck className="w-4 h-4 text-muted" />
-                  <span>7-Day Return & COD Policy</span>
+                  <span>7-Day Return & Exchange Policy</span>
                 </Link>
               </div>
 

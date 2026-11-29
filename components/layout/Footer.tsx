@@ -82,7 +82,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/shipping-policy" className="hover:text-white transition-colors">
-                  Shipping & COD Details
+                  Shipping & Delivery Details
                 </Link>
               </li>
               <li>
@@ -180,7 +180,7 @@ export function Footer() {
             </span>
             <span>•</span>
             <span className="flex items-center gap-1">
-              <CreditCard className="w-3.5 h-3.5 text-white/50" /> COD / UPI / Cards
+              <CreditCard className="w-3.5 h-3.5 text-white/50" /> UPI / Cards / Net Banking
             </span>
           </div>
         </div>

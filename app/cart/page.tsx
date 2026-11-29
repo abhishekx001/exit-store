@@ -165,7 +165,7 @@ export default function CartPage() {
               </a>
 
               <div className="text-[11px] font-mono text-muted text-center space-y-1">
-                <p>✓ Cash on Delivery available at checkout</p>
+                <p>✓ Express doorstep delivery across India</p>
                 <p>✓ 7-Day easy doorstep exchange</p>
               </div>
             </div>

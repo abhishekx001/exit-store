@@ -50,11 +50,11 @@ export default function RootLayout({
         <IntroOverlay />
 
         <div className="relative z-10 flex flex-col min-h-[100dvh]">
-          {/* Subtle 32px Announcement Strip */}
-          <AnnouncementBar />
-
           {/* AJIO-Style Header (3-row Mobile, Single-row Desktop) */}
           <Navbar />
+
+          {/* Subtle 32px Announcement Strip (Below Navbar) */}
+          <AnnouncementBar />
 
           {/* Main View */}
           <main className="flex-1 pb-16 lg:pb-0">{children}</main>

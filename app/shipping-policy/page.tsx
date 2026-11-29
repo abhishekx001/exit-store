@@ -9,7 +9,7 @@ export default function ShippingPolicyPage() {
             Customer Information
           </span>
           <h1 className="text-3xl sm:text-4xl font-display font-black text-text mt-2 uppercase">
-            Shipping & COD Policy
+            Shipping & Delivery Policy
           </h1>
         </div>
       </div>
@@ -39,9 +39,9 @@ export default function ShippingPolicyPage() {
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-text font-display">4. Cash on Delivery (COD)</h2>
+          <h2 className="text-base font-bold text-text font-display">4. Order Confirmation &amp; Payment</h2>
           <p>
-            COD is active for over 19,000 PIN codes across India. When your courier arrives, you may pay with cash or directly scan a UPI QR code on their device.
+            Orders are confirmed directly on WhatsApp with our concierge team. We accept UPI, Net Banking, and Debit/Credit Cards.
           </p>
         </section>
       </div>
