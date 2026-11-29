@@ -20,7 +20,7 @@ export const BRAND = {
   // Contact & Socials
   instagramHandle: "@exitstore.in",
   instagramUrl: "https://instagram.com/exitstore.in",
-  whatsappNumber: "+919633545172",
+  whatsappNumber: "+919074480824",
   whatsappPrefillMessage: "Hello exit store, I want to inquire about",
   supportEmail: "support@exitstore.in",
   
@@ -57,6 +57,6 @@ export const BRAND = {
     { title: "Shirts & Camp Collars", href: "/category/shirts" },
     { title: "Co-ord Sets", href: "/category/co-ord-sets" },
     { title: "Trousers & Bottoms", href: "/category/trousers" },
-    { title: "WhatsApp Order Concierge", href: "https://wa.me/919633545172", external: true },
+    { title: "WhatsApp Order Concierge", href: "https://wa.me/919074480824", external: true },
   ]
 };
