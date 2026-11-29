@@ -10,10 +10,16 @@ const DEFAULT_SUPABASE_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjbXBudmhrbWlyYWNsY3ZkZG54Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5MzgzNDksImV4cCI6MjExMTUxNDM0OX0.zNPwBiOjFFK9HgrIrqNW-QfTFWuqkJ3Afb4-JvbQwKE";
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const next = searchParams.get("next") ?? "/";
   const errorParam = searchParams.get("error_description") || searchParams.get("error");
+
+  // Robust origin detection for Vercel edge/serverless reverse proxies
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const host = forwardedHost || request.headers.get("host");
+  const isLocal = !host || host.includes("localhost") || host.includes("127.0.0.1");
+  const origin = isLocal ? `http://${host || "localhost:3000"}` : `https://${host}`;
 
   const redirectTarget = next.startsWith("/") ? `${origin}${next}` : next;
   const redirectUrl = new URL(redirectTarget);
