@@ -263,42 +263,43 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
             {/* Hairline Divider */}
             <div className="w-full h-px bg-hair" />
 
-            {/* Desktop Action Buttons: ADD TO BAG + WHATSAPP + WISHLIST */}
+            {/* Desktop Action Buttons: Priority ORDER NOW + Small Add to Bag on right + Wishlist */}
             <div className="hidden sm:flex flex-col gap-3 px-4 sm:px-0 py-4">
               <div className="flex items-center gap-3">
                 <button
-                  onClick={handleAddToCart}
-                  className="flex-1 h-12 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-ink hover:bg-black text-white shadow-md active:scale-98 transition-all cursor-pointer"
+                  onClick={handleToggleFav}
+                  aria-label="Wishlist"
+                  className="w-12 h-12 rounded-lg bg-paper text-ink flex items-center justify-center hover:bg-tile transition-colors border border-hair shrink-0"
                 >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>{addedAnimation ? "ADDED TO BAG ✓" : `ADD TO BAG • ${formatPrice(product.price)}`}</span>
+                  <Heart
+                    className={`w-4 h-4 ${favorited ? "fill-red text-red" : "text-ink"}`}
+                  />
                 </button>
 
                 <a
                   href={buildWhatsAppLink(product.name, selectedSize, product.price)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="h-12 px-5 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-md active:scale-98 transition-all cursor-pointer"
+                  className="flex-1 h-12 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-md active:scale-98 transition-all cursor-pointer"
                   title="Direct 1-Click WhatsApp Booking"
                 >
-                  <MessageCircle className="w-4 h-4 fill-white text-white" />
-                  <span>WhatsApp</span>
+                  <MessageCircle className="w-5 h-5 fill-white text-white" />
+                  <span>ORDER NOW • {formatPrice(product.price)}</span>
                 </a>
 
                 <button
-                  onClick={handleToggleFav}
-                  aria-label="Wishlist"
-                  className="w-12 h-12 rounded-lg bg-paper text-ink flex items-center justify-center hover:bg-tile transition-colors border border-hair"
+                  onClick={handleAddToCart}
+                  className="h-12 px-5 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-paper hover:bg-tile text-ink border border-hair active:scale-98 transition-all cursor-pointer shrink-0"
+                  title="Add to Bag"
                 >
-                  <Heart
-                    className={`w-4 h-4 ${favorited ? "fill-red text-red" : "text-ink"}`}
-                  />
+                  <ShoppingBag className="w-4 h-4 text-ink" />
+                  <span>{addedAnimation ? "ADDED ✓" : "ADD TO BAG"}</span>
                 </button>
               </div>
 
               <div className="flex items-center justify-between text-[11px] font-mono text-muted px-1">
-                <span>✓ Added items sync to Bag</span>
-                <span>✓ Instant WhatsApp Checkout</span>
+                <span>✓ Instant WhatsApp Booking</span>
+                <span>✓ Size &amp; Stock Check</span>
                 <span>✓ Express Dispatch</span>
               </div>
             </div>
@@ -417,7 +418,7 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
         )}
       </div>
 
-      {/* Sticky Bottom Action Bar for Mobile */}
+      {/* Sticky Bottom Action Bar for Mobile: Priority ORDER NOW + Small Bag on the right */}
       <div className="fixed bottom-0 inset-x-0 z-40 w-full bg-white/95 backdrop-blur-xl border-t border-hair lg:hidden pb-safe">
         <div className="flex items-center gap-2 px-3 py-2.5">
           <button
@@ -431,23 +432,25 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
             />
           </button>
 
-          <button
-            onClick={handleAddToCart}
-            className="flex-1 h-11 rounded-lg bg-ink text-white font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-md"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>{addedAnimation ? "ADDED ✓" : `ADD TO BAG • ${formatPrice(product.price)}`}</span>
-          </button>
-
           <a
             href={buildWhatsAppLink(product.name, selectedSize, product.price)}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-11 h-11 rounded-lg bg-[#25D366] text-white flex items-center justify-center shadow-md active:scale-95 transition-all shrink-0"
-            title="Book on WhatsApp"
+            className="flex-1 h-11 rounded-lg text-white font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] shadow-md"
+            title="Order Now on WhatsApp"
           >
-            <MessageCircle className="w-5 h-5 fill-white text-white" />
+            <MessageCircle className="w-4 h-4 fill-white text-white" />
+            <span>ORDER NOW • {formatPrice(product.price)}</span>
           </a>
+
+          <button
+            onClick={handleAddToCart}
+            className="h-11 px-3.5 rounded-lg bg-paper hover:bg-tile text-ink font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-1.5 border border-hair shrink-0 shadow-xs"
+            title="Add to Bag"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>{addedAnimation ? "ADDED ✓" : "BAG"}</span>
+          </button>
         </div>
       </div>
 
