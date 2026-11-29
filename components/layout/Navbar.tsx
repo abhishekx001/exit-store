@@ -13,13 +13,18 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
-const NAV_CHIPS = [
+interface NavChip {
+  label: string;
+  href: string;
+  isSale?: boolean;
+}
+
+const NAV_CHIPS: NavChip[] = [
   { label: "New In", href: "/shop?sort=newest" },
   { label: "5-Sleeve", href: "/category/5-sleeve" },
   { label: "Hoodies", href: "/category/hoodies" },
   { label: "Pants", href: "/category/pants" },
   { label: "Shirts", href: "/category/shirts" },
-  { label: "Sale", href: "/category/sale", isSale: true },
 ];
 
 export function Navbar() {
