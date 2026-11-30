@@ -6,12 +6,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, ArrowRight, MessageCircle, HelpCircle, Package, ShieldCheck } from "lucide-react";
 import { useUIStore } from "@/store/useUIStore";
 import { useAuthStore } from "@/store/useAuthStore";
+import { isAdminEmail } from "@/lib/admin";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { BRAND, BRAND_NAME, BRAND_RED } from "@/lib/brand";
 
 export function MenuDrawer() {
   const { isMenuOpen, closeMenu } = useUIStore();
   const { user, openAuthModal, signOut } = useAuthStore();
+  const isAdmin = Boolean(user?.email && isAdminEmail(user.email));
 
   return (
     <AnimatePresence>
@@ -110,19 +112,35 @@ export function MenuDrawer() {
             {/* Bottom Service Section */}
             <div className="p-4 border-t border-hair bg-paper space-y-3">
               {user && (
-                <div className="pb-2 border-b border-hair/60 flex items-center justify-between text-xs font-mono">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-2 h-2 rounded-full bg-green flex-shrink-0" />
-                    <span className="font-bold text-ink truncate max-w-[170px]">
-                      {user.user_metadata?.name || user.user_metadata?.full_name || user.email}
-                    </span>
+                <div className="space-y-2 pb-2 border-b border-hair/60">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-green flex-shrink-0" />
+                      <span className="font-bold text-ink truncate max-w-[170px]">
+                        {user.user_metadata?.name || user.user_metadata?.full_name || user.email}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => signOut()}
+                      className="text-[10px] text-muted hover:text-red font-bold uppercase transition-colors shrink-0"
+                    >
+                      Logout
+                    </button>
                   </div>
-                  <button
-                    onClick={() => signOut()}
-                    className="text-[10px] text-muted hover:text-red font-bold uppercase transition-colors shrink-0"
-                  >
-                    Logout
-                  </button>
+
+                  {isAdmin && (
+                    <Link
+                      href="/admin"
+                      onClick={closeMenu}
+                      className="w-full flex items-center justify-between px-3 py-2 bg-ink text-white rounded font-mono text-xs uppercase tracking-mono hover:bg-ink/90 transition-all shadow-sm"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-green animate-pulse" />
+                        <span className="font-bold">Operations Portal</span>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-muted" />
+                    </Link>
+                  )}
                 </div>
               )}
 

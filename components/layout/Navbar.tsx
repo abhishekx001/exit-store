@@ -10,6 +10,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
 import { useUIStore } from "@/store/useUIStore";
 import { useAuthStore } from "@/store/useAuthStore";
+import { isAdminEmail } from "@/lib/admin";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +35,7 @@ export function Navbar() {
   const cartCount = useCartStore((s) => s.getItemCount());
   const favCount = useFavouritesStore((s) => s.items.length);
   const { user, openAuthModal, signOut } = useAuthStore();
+  const isAdmin = Boolean(user?.email && isAdminEmail(user.email));
 
   const { openSearch, openCart, openMenu, isMenuOpen, closeMenu } = useUIStore();
 
@@ -144,6 +146,16 @@ export function Navbar() {
             {/* Google Auth / Profile Action */}
             {user ? (
               <div className="flex items-center gap-2">
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    className="flex items-center gap-1 px-2.5 py-1 bg-ink text-white rounded-full text-[11px] font-mono uppercase font-bold hover:bg-ink/80 transition-all shadow-xs"
+                    title="Open Studio Admin Portal"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-green animate-pulse" />
+                    Admin
+                  </Link>
+                )}
                 <div
                   className="flex items-center gap-1.5 px-2.5 py-1 bg-paper rounded-full text-xs font-mono text-ink border border-hair"
                   title={user.email}

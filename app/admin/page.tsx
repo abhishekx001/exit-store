@@ -1,15 +1,70 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { MOCK_PRODUCTS } from "@/lib/mock-data";
+import { useAuthStore } from "@/store/useAuthStore";
+import { isAdminEmail } from "@/lib/admin";
+import { useProductsStore } from "@/store/useProductsStore";
+import { uploadProductImage } from "@/lib/storage";
+import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { formatPrice } from "@/lib/utils";
+import { Product } from "@/types";
 import { toast } from "sonner";
+import {
+  ShieldAlert,
+  Plus,
+  Edit2,
+  Trash2,
+  Eye,
+  EyeOff,
+  Upload,
+  CloudUpload,
+  Search,
+  ExternalLink,
+  CheckCircle2,
+  Sparkles,
+  ArrowLeft,
+  X,
+  Loader2,
+} from "lucide-react";
 
 export default function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = useState<"overview" | "products" | "orders">("overview");
-  const [products, setProducts] = useState(MOCK_PRODUCTS);
+  const { user, signInWithGoogle, signOut, isLoading: authLoading } = useAuthStore();
+  const {
+    products,
+    fetchProducts,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    toggleProductActive,
+    seedMockProductsToSupabase,
+    isSyncing,
+  } = useProductsStore();
 
+  const [activeTab, setActiveTab] = useState<"products" | "orders" | "sync">("products");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "archived">("all");
+
+  // Modals state
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  // Form states for Add/Edit
+  const [formName, setFormName] = useState("");
+  const [formPrice, setFormPrice] = useState("");
+  const [formComparePrice, setFormComparePrice] = useState("");
+  const [formCategory, setFormCategory] = useState("cat-5-sleeve");
+  const [formFabric, setFormFabric] = useState("100% Heavy Cotton");
+  const [formDescription, setFormDescription] = useState("");
+  const [formImageUrl, setFormImageUrl] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Mock Orders state
   const [orders, setOrders] = useState([
     {
       id: "EX-849201",
@@ -28,7 +83,7 @@ export default function AdminDashboardPage() {
       total: 1499,
       status: "shipped",
       itemsCount: 1,
-      payment: "Razorpay",
+      payment: "Prepaid",
       date: "Yesterday",
     },
     {
@@ -43,11 +98,137 @@ export default function AdminDashboardPage() {
     },
   ]);
 
-  const handleToggleProductStatus = (id: string) => {
-    setProducts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, is_active: !p.is_active } : p))
-    );
-    toast.success("Product visibility updated");
+  // Initial products fetch from Supabase
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
+  const isAdmin = Boolean(user?.email && isAdminEmail(user.email));
+
+  // --- Handlers for Product Management ---
+  const handleOpenAddModal = () => {
+    setFormName("");
+    setFormPrice("");
+    setFormComparePrice("");
+    setFormCategory("cat-5-sleeve");
+    setFormFabric("100% Heavyweight Compact Cotton");
+    setFormDescription("Custom relaxed cut designed with tailored drop shoulders.");
+    setFormImageUrl("");
+    setIsAddModalOpen(true);
+  };
+
+  const handleOpenEditModal = (product: Product) => {
+    setEditingProduct(product);
+    setFormName(product.name);
+    setFormPrice(product.price.toString());
+    setFormComparePrice(product.compare_at_price ? product.compare_at_price.toString() : "");
+    setFormCategory(product.category_id || "cat-5-sleeve");
+    setFormFabric(product.fabric || "");
+    setFormDescription(product.description || "");
+    setFormImageUrl(product.images?.[0]?.url || "");
+  };
+
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image file (JPG, PNG, WEBP)");
+      return;
+    }
+
+    try {
+      setIsUploadingImage(true);
+      toast.info("Uploading image to Supabase Storage...", { duration: 3000 });
+      const publicUrl = await uploadProductImage(file);
+      setFormImageUrl(publicUrl);
+      toast.success("Image uploaded successfully!");
+    } catch (err: any) {
+      toast.error(`Image upload failed: ${err.message || "Storage error"}. You can also paste an image URL.`);
+    } finally {
+      setIsUploadingImage(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formName.trim()) {
+      toast.error("Please enter a garment title");
+      return;
+    }
+    const priceNum = parseFloat(formPrice);
+    if (isNaN(priceNum) || priceNum <= 0) {
+      toast.error("Please enter a valid selling price");
+      return;
+    }
+
+    const compareNum = formComparePrice ? parseFloat(formComparePrice) : null;
+    const finalImageUrl = formImageUrl.trim() || "/images/5-sleeve/1.jpeg";
+
+    setIsSubmitting(true);
+
+    try {
+      if (editingProduct) {
+        // Update existing
+        await updateProduct(editingProduct.id, {
+          name: formName.trim(),
+          price: priceNum,
+          compare_at_price: compareNum,
+          category_id: formCategory,
+          fabric: formFabric.trim(),
+          description: formDescription.trim(),
+          images: [
+            {
+              id: `img-${Date.now()}`,
+              url: finalImageUrl,
+              alt: formName.trim(),
+              sort_order: 1,
+            },
+          ],
+        });
+        setEditingProduct(null);
+      } else {
+        // Add new product
+        await addProduct({
+          name: formName.trim(),
+          price: priceNum,
+          compare_at_price: compareNum,
+          category_id: formCategory,
+          fabric: formFabric.trim(),
+          description: formDescription.trim(),
+          images: [
+            {
+              id: `img-${Date.now()}`,
+              url: finalImageUrl,
+              alt: formName.trim(),
+              sort_order: 1,
+            },
+          ],
+        });
+        setIsAddModalOpen(false);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = (id: string, name: string) => {
+    if (window.confirm(`Permanently remove "${name}" from store catalog?`)) {
+      deleteProduct(id);
+    }
+  };
+
+  const handleSeedMockData = async () => {
+    if (
+      window.confirm(
+        "Sync current 41 catalog products to your Supabase cloud database? This will ensure all existing garments are saved in Supabase."
+      )
+    ) {
+      await seedMockProductsToSupabase();
+    }
   };
 
   const handleUpdateOrderStatus = (orderId: string, nextStatus: string) => {
@@ -57,153 +238,664 @@ export default function AdminDashboardPage() {
     toast.success(`Order ${orderId} marked as ${nextStatus.toUpperCase()}`);
   };
 
+  // Filtered products list
+  const filteredProducts = products.filter((p) => {
+    const matchesSearch =
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.slug.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.fabric?.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesCategory =
+      selectedCategory === "all" || p.category_id === selectedCategory;
+
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "active" && p.is_active) ||
+      (statusFilter === "archived" && !p.is_active);
+
+    return matchesSearch && matchesCategory && matchesStatus;
+  });
+
+  // --- ACCESS GUARD: NOT LOGGED IN ---
+  if (!user) {
+    return (
+      <div className="min-h-[85vh] flex items-center justify-center px-4 bg-bg text-ink">
+        <div className="max-w-md w-full border border-hair bg-paper p-8 text-center shadow-subtle">
+          <div className="w-12 h-12 rounded-full bg-ink/5 border border-hair flex items-center justify-center mx-auto mb-4">
+            <ShieldAlert className="w-6 h-6 text-ink" />
+          </div>
+          <span className="font-mono text-[11px] text-muted uppercase tracking-mono block mb-1">
+            (Studio Admin Restricted)
+          </span>
+          <h1 className="font-display font-extrabold text-2xl uppercase tracking-tight text-ink mb-2">
+            Operations Portal
+          </h1>
+          <p className="text-sm text-muted font-body mb-6 leading-relaxed">
+            Please sign in with your authorized Google Admin account to manage garments, inventory, and rates.
+          </p>
+
+          <button
+            onClick={() => signInWithGoogle()}
+            disabled={authLoading}
+            className="w-full py-3.5 bg-ink text-white font-mono text-xs uppercase tracking-mono hover:bg-ink/90 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {authLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <svg className="w-4 h-4" viewBox="0 0 24 24">
+                <path
+                  fill="currentColor"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                />
+              </svg>
+            )}
+            Sign In with Google Admin
+          </button>
+
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted hover:text-ink mt-6 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Return to Customer Storefront
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // --- ACCESS GUARD: LOGGED IN BUT NOT ADMIN ---
+  if (!isAdmin) {
+    return (
+      <div className="min-h-[85vh] flex items-center justify-center px-4 bg-bg text-ink">
+        <div className="max-w-md w-full border border-hair bg-paper p-8 text-center shadow-subtle">
+          <div className="w-12 h-12 rounded-full bg-red/10 border border-red/20 flex items-center justify-center mx-auto mb-4">
+            <ShieldAlert className="w-6 h-6 text-red" />
+          </div>
+          <span className="font-mono text-[11px] text-red uppercase tracking-mono block mb-1">
+            Access Restricted
+          </span>
+          <h1 className="font-display font-extrabold text-2xl uppercase tracking-tight text-ink mb-2">
+            Unauthorized Account
+          </h1>
+          <p className="text-sm text-muted font-body mb-2 leading-relaxed">
+            Signed in as <span className="font-mono font-bold text-ink">{user.email}</span>.
+          </p>
+          <p className="text-xs text-muted mb-6 leading-relaxed">
+            This Google account does not have Studio Manager permissions. Please sign in with the designated owner address.
+          </p>
+
+          <div className="flex flex-col gap-2.5">
+            <button
+              onClick={() => signOut()}
+              className="w-full py-3 bg-ink text-white font-mono text-xs uppercase tracking-mono hover:bg-ink/90 cursor-pointer"
+            >
+              Sign Out & Switch Account
+            </button>
+            <Link
+              href="/"
+              className="w-full py-3 border border-hair text-ink font-mono text-xs uppercase tracking-mono hover:bg-tile transition-colors"
+            >
+              Back to Storefront
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- AUTHORIZED ADMIN VIEW ---
   return (
     <div className="min-h-[100dvh] pb-24 bg-bg text-ink">
-      <div className="pt-10 sm:pt-16 pb-8 border-b border-hair">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-10 flex flex-col sm:flex-row sm:items-baseline justify-between gap-4">
-          <div>
-            <span className="font-mono text-xs text-muted uppercase tracking-mono block mb-2">
-              (Studio Management)
-            </span>
-            <h1 className="font-display font-extrabold text-[clamp(36px,6vw,84px)] leading-headline tracking-tighter uppercase text-ink">
-              Operations Admin
-            </h1>
+      {/* Top Admin Header */}
+      <div className="pt-8 sm:pt-12 pb-6 border-b border-hair bg-paper/50">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-10">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="w-2 h-2 rounded-full bg-green animate-pulse" />
+                <span className="font-mono text-[11px] text-green uppercase tracking-mono font-bold">
+                  Studio Admin Verified
+                </span>
+                <span className="font-mono text-[11px] text-muted">({user.email})</span>
+              </div>
+              <h1 className="font-display font-extrabold text-[clamp(28px,4vw,54px)] leading-none tracking-tight uppercase text-ink">
+                Operations Portal
+              </h1>
+            </div>
+
+            {/* Quick Actions */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                onClick={handleOpenAddModal}
+                className="px-4 py-2.5 bg-ink text-white font-mono text-xs uppercase tracking-mono hover:bg-ink/90 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add New Garment
+              </button>
+
+              <button
+                onClick={handleSeedMockData}
+                className="px-3.5 py-2.5 border border-hair bg-white hover:bg-tile text-ink font-mono text-xs uppercase tracking-mono transition-all flex items-center gap-1.5 cursor-pointer"
+                title="Seed 41 mock garments into Supabase database"
+              >
+                <CloudUpload className="w-3.5 h-3.5 text-muted" /> Sync Catalog to DB
+              </button>
+
+              <Link
+                href="/"
+                target="_blank"
+                className="px-3 py-2.5 border border-hair hover:bg-tile text-muted hover:text-ink font-mono text-xs uppercase tracking-mono transition-all flex items-center gap-1"
+              >
+                View Live Site <ExternalLink className="w-3 h-3" />
+              </Link>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4 font-mono text-xs">
-            <button
-              onClick={() => setActiveTab("overview")}
-              className={`hover:underline cursor-pointer ${
-                activeTab === "overview" ? "text-ink font-bold underline" : "text-muted"
-              }`}
-            >
-              Overview
-            </button>
+          {/* Navigation Tabs */}
+          <div className="flex items-center gap-6 font-mono text-xs pt-6 mt-4 border-t border-hair/60">
             <button
               onClick={() => setActiveTab("products")}
-              className={`hover:underline cursor-pointer ${
-                activeTab === "products" ? "text-ink font-bold underline" : "text-muted"
+              className={`pb-2 hover:text-ink cursor-pointer border-b-2 transition-all ${
+                activeTab === "products"
+                  ? "border-ink text-ink font-bold"
+                  : "border-transparent text-muted"
               }`}
             >
-              Products ({products.length})
+              Catalog Inventory ({products.length})
             </button>
             <button
               onClick={() => setActiveTab("orders")}
-              className={`hover:underline cursor-pointer ${
-                activeTab === "orders" ? "text-ink font-bold underline" : "text-muted"
+              className={`pb-2 hover:text-ink cursor-pointer border-b-2 transition-all ${
+                activeTab === "orders"
+                  ? "border-ink text-ink font-bold"
+                  : "border-transparent text-muted"
               }`}
             >
-              Orders ({orders.length})
+              Inbound Orders ({orders.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("sync")}
+              className={`pb-2 hover:text-ink cursor-pointer border-b-2 transition-all ${
+                activeTab === "sync"
+                  ? "border-ink text-ink font-bold"
+                  : "border-transparent text-muted"
+              }`}
+            >
+              Cloud & Storage Status
             </button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-10 pt-10 sm:pt-14 font-mono text-xs">
-        {activeTab === "overview" && (
-          <div className="space-y-12">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 divide-y lg:divide-y-0 lg:divide-x divide-hair border-y border-hair py-6">
-              <div className="pt-2 lg:pt-0 lg:pr-6">
-                <span className="text-muted uppercase tracking-mono block">Today&apos;s Revenue</span>
-                <span className="font-display font-black text-2xl text-ink mt-1 block">
-                  {formatPrice(34290)}
-                </span>
-              </div>
-              <div className="pt-4 lg:pt-0 lg:px-6">
-                <span className="text-muted uppercase tracking-mono block">Pending Dispatch</span>
-                <span className="font-display font-black text-2xl text-ink mt-1 block">
-                  14 Orders
-                </span>
-              </div>
-              <div className="pt-4 lg:pt-0 lg:px-6">
-                <span className="text-muted uppercase tracking-mono block">Catalog Pieces</span>
-                <span className="font-display font-black text-2xl text-ink mt-1 block">
-                  {products.length} Garments
-                </span>
-              </div>
-              <div className="pt-4 lg:pt-0 lg:pl-6">
-                <span className="text-muted uppercase tracking-mono block">Bio Conversion</span>
-                <span className="font-display font-black text-2xl text-ink mt-1 block">
-                  4.8%
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <span className="text-muted uppercase tracking-mono block">Recent Inbound Orders</span>
-              <div className="border-t border-hair divide-y divide-hair">
-                {orders.map((o) => (
-                  <div key={o.id} className="py-3.5 flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-ink mr-2">{o.id}</span>
-                      <span className="text-muted">{o.customer} ({o.payment})</span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <span className="font-bold text-ink">{formatPrice(o.total)}</span>
-                      <span className="text-muted uppercase text-[11px]">{o.status}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
+      {/* Main Content Area */}
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-10 pt-8">
+        {/* ================= PRODUCTS TAB ================= */}
         {activeTab === "products" && (
-          <div className="divide-y divide-hair border-y border-hair">
-            {products.map((p) => (
-              <div key={p.id} className="py-4 flex items-center justify-between gap-4">
-                <div>
-                  <h4 className="font-bold text-ink font-body text-sm">{p.name}</h4>
-                  <span className="text-muted text-[11px] block">{p.fabric}</span>
-                </div>
-                <div className="flex items-center gap-6">
-                  <span className="font-bold text-ink">{formatPrice(p.price)}</span>
-                  <button
-                    onClick={() => handleToggleProductStatus(p.id)}
-                    className="hover:underline text-muted hover:text-ink cursor-pointer"
-                  >
-                    {p.is_active ? "[Active]" : "[Archived]"}
-                  </button>
-                </div>
+          <div className="space-y-6">
+            {/* Filter Bar */}
+            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-paper p-3 border border-hair">
+              {/* Search */}
+              <div className="relative flex-1 min-w-[240px]">
+                <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Filter by name, fabric, or slug..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-white border border-hair pl-9 pr-3 py-2 font-mono text-xs text-ink placeholder:text-muted focus:outline-none focus:border-ink"
+                />
               </div>
-            ))}
+
+              {/* Category Select */}
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="bg-white border border-hair px-3 py-2 font-mono text-xs text-ink focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Categories ({products.length})</option>
+                {MOCK_CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+
+              {/* Status Select */}
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as any)}
+                className="bg-white border border-hair px-3 py-2 font-mono text-xs text-ink focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active Only</option>
+                <option value="archived">Archived / Hidden</option>
+              </select>
+            </div>
+
+            {/* Catalog Table */}
+            <div className="border border-hair bg-white overflow-x-auto shadow-subtle">
+              <table className="w-full text-left border-collapse font-body text-xs">
+                <thead>
+                  <tr className="border-b border-hair bg-paper font-mono text-[11px] text-muted uppercase tracking-mono">
+                    <th className="py-3 px-4">Garment</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Price</th>
+                    <th className="py-3 px-4">Visibility</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hair">
+                  {filteredProducts.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-muted font-mono text-xs">
+                        No garments match the current filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredProducts.map((p) => {
+                      const imgUrl = p.images?.[0]?.url || "/images/5-sleeve/1.jpeg";
+                      return (
+                        <tr
+                          key={p.id}
+                          className={`hover:bg-tile/40 transition-colors ${
+                            !p.is_active ? "opacity-60 bg-tile/20" : ""
+                          }`}
+                        >
+                          {/* Image & Title */}
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <div className="relative w-12 h-14 bg-tile border border-hair overflow-hidden flex-shrink-0">
+                                <Image
+                                  src={imgUrl}
+                                  alt={p.name}
+                                  fill
+                                  sizes="48px"
+                                  className="object-cover"
+                                  unoptimized
+                                />
+                              </div>
+                              <div>
+                                <h3 className="font-bold text-ink text-sm leading-tight">
+                                  {p.name}
+                                </h3>
+                                <span className="font-mono text-[10px] text-muted block mt-0.5">
+                                  {p.fabric || "Premium Cotton"}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Category */}
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-ink capitalize">
+                            {p.category_id.replace("cat-", "").replace("-", " ")}
+                          </td>
+
+                          {/* Price */}
+                          <td className="py-3.5 px-4 font-mono">
+                            <span className="font-bold text-ink">{formatPrice(p.price)}</span>
+                            {p.compare_at_price && (
+                              <span className="line-through text-muted text-[11px] block">
+                                {formatPrice(p.compare_at_price)}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Status */}
+                          <td className="py-3.5 px-4">
+                            <button
+                              onClick={() => toggleProductActive(p.id)}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono uppercase tracking-mono border transition-all cursor-pointer ${
+                                p.is_active
+                                  ? "bg-green/10 border-green/30 text-green"
+                                  : "bg-ink/5 border-hair text-muted"
+                              }`}
+                              title="Click to toggle store visibility"
+                            >
+                              {p.is_active ? (
+                                <>
+                                  <Eye className="w-3 h-3" /> Live
+                                </>
+                              ) : (
+                                <>
+                                  <EyeOff className="w-3 h-3" /> Archived
+                                </>
+                              )}
+                            </button>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="flex items-center justify-end gap-2 font-mono text-xs">
+                              <button
+                                onClick={() => handleOpenEditModal(p)}
+                                className="px-2.5 py-1 border border-hair hover:bg-ink hover:text-white transition-colors cursor-pointer flex items-center gap-1"
+                              >
+                                <Edit2 className="w-3 h-3" /> Edit
+                              </button>
+                              <button
+                                onClick={() => handleDelete(p.id, p.name)}
+                                className="px-2.5 py-1 border border-hair text-muted hover:text-red hover:border-red/40 transition-colors cursor-pointer"
+                                title="Delete garment"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
+        {/* ================= ORDERS TAB ================= */}
         {activeTab === "orders" && (
-          <div className="divide-y divide-hair border-y border-hair space-y-2">
-            {orders.map((o) => (
-              <div key={o.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-ink">{o.id}</span>
-                    <span>{o.customer}</span>
-                    <span className="text-muted">({o.phone})</span>
+          <div className="space-y-4">
+            <span className="font-mono text-xs text-muted uppercase tracking-mono block">
+              Inbound Customer Dispatches
+            </span>
+            <div className="border border-hair bg-white divide-y divide-hair shadow-subtle font-mono text-xs">
+              {orders.map((o) => (
+                <div
+                  key={o.id}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-ink">{o.id}</span>
+                      <span className="font-body font-bold text-ink">{o.customer}</span>
+                      <span className="text-muted">({o.phone})</span>
+                    </div>
+                    <span className="text-muted text-[11px] block mt-0.5">
+                      {o.itemsCount} items • {formatPrice(o.total)} via {o.payment} • {o.date}
+                    </span>
                   </div>
-                  <span className="text-muted text-[11px] block mt-0.5">
-                    {o.itemsCount} items • {formatPrice(o.total)} via {o.payment}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-muted uppercase tracking-mono text-[10px]">Status:</span>
+                    {["confirmed", "shipped", "delivered"].map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => handleUpdateOrderStatus(o.id, st)}
+                        className={`uppercase text-[11px] px-2.5 py-1 border cursor-pointer transition-all ${
+                          o.status === st
+                            ? "border-ink bg-ink text-white font-bold"
+                            : "border-hair text-muted hover:text-ink"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-muted uppercase tracking-mono text-[10px]">Status:</span>
-                  {["confirmed", "shipped", "delivered"].map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => handleUpdateOrderStatus(o.id, st)}
-                      className={`uppercase text-[11px] px-2 py-1 border cursor-pointer ${
-                        o.status === st ? "border-ink bg-ink text-white font-bold" : "border-hair text-muted"
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ================= CLOUD & SYNC TAB ================= */}
+        {activeTab === "sync" && (
+          <div className="max-w-2xl bg-white border border-hair p-6 sm:p-8 space-y-6 shadow-subtle font-mono text-xs">
+            <div>
+              <span className="text-muted uppercase tracking-mono block mb-1">
+                (Database & Cloud Status)
+              </span>
+              <h2 className="font-display font-extrabold text-2xl uppercase tracking-tight text-ink">
+                Supabase Synchronization
+              </h2>
+            </div>
+
+            <div className="space-y-4 border-t border-hair pt-4">
+              <div className="flex items-center justify-between py-2 border-b border-hair">
+                <span className="text-muted">Storage Bucket</span>
+                <span className="font-bold text-ink">product-images (Supabase)</span>
               </div>
-            ))}
+              <div className="flex items-center justify-between py-2 border-b border-hair">
+                <span className="text-muted">Products in Local Cache</span>
+                <span className="font-bold text-ink">{products.length} garments</span>
+              </div>
+              <div className="flex items-center justify-between py-2 border-b border-hair">
+                <span className="text-muted">Active Admin Account</span>
+                <span className="font-bold text-green">{user.email}</span>
+              </div>
+            </div>
+
+            <div className="bg-paper p-4 border border-hair space-y-2">
+              <div className="flex items-center gap-2 text-ink font-bold">
+                <Sparkles className="w-4 h-4 text-ink" /> Initial Catalog Sync
+              </div>
+              <p className="text-muted leading-relaxed font-body text-xs">
+                If your Supabase database table was just created, click the button below to upload all
+                41 initial mock garments into Supabase with one click.
+              </p>
+              <button
+                onClick={handleSeedMockData}
+                disabled={isSyncing}
+                className="mt-2 px-4 py-2 bg-ink text-white font-mono text-xs uppercase tracking-mono hover:bg-ink/90 cursor-pointer flex items-center gap-2"
+              >
+                {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
+                Sync 41 Garments to Supabase
+              </button>
+            </div>
           </div>
         )}
       </div>
+
+      {/* ================= MODAL: ADD / EDIT GARMENT ================= */}
+      {(isAddModalOpen || editingProduct) && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white border border-hair w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-hair mb-6">
+              <div>
+                <span className="font-mono text-[10px] text-muted uppercase tracking-mono block">
+                  {editingProduct ? "(Editing Existing Garment)" : "(New Product Drop)"}
+                </span>
+                <h2 className="font-display font-extrabold text-2xl uppercase tracking-tight text-ink">
+                  {editingProduct ? "Edit Garment Details" : "Add New Garment"}
+                </h2>
+              </div>
+              <button
+                onClick={() => {
+                  setIsAddModalOpen(false);
+                  setEditingProduct(null);
+                }}
+                className="p-1 text-muted hover:text-ink cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleSaveProduct} className="space-y-4 font-mono text-xs">
+              {/* Product Title */}
+              <div>
+                <label className="block text-muted uppercase tracking-mono text-[10px] mb-1">
+                  Garment Name / Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Heavy Boxy Oversized Tee"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  className="w-full bg-paper border border-hair px-3 py-2.5 text-ink font-body text-sm focus:outline-none focus:border-ink"
+                />
+              </div>
+
+              {/* Price & Compare Price */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-muted uppercase tracking-mono text-[10px] mb-1">
+                    Selling Price (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    placeholder="799"
+                    value={formPrice}
+                    onChange={(e) => setFormPrice(e.target.value)}
+                    className="w-full bg-paper border border-hair px-3 py-2 text-ink font-bold focus:outline-none focus:border-ink"
+                  />
+                </div>
+                <div>
+                  <label className="block text-muted uppercase tracking-mono text-[10px] mb-1">
+                    Original / MRP (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="1499"
+                    value={formComparePrice}
+                    onChange={(e) => setFormComparePrice(e.target.value)}
+                    className="w-full bg-paper border border-hair px-3 py-2 text-ink focus:outline-none focus:border-ink"
+                  />
+                </div>
+              </div>
+
+              {/* Category */}
+              <div>
+                <label className="block text-muted uppercase tracking-mono text-[10px] mb-1">
+                  Category *
+                </label>
+                <select
+                  value={formCategory}
+                  onChange={(e) => setFormCategory(e.target.value)}
+                  className="w-full bg-paper border border-hair px-3 py-2.5 text-ink focus:outline-none focus:border-ink cursor-pointer"
+                >
+                  {MOCK_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.slug})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Image Upload / URL Section */}
+              <div className="border border-hair bg-paper p-4 space-y-3">
+                <label className="block text-ink font-bold uppercase tracking-mono text-[11px]">
+                  Garment Photography / Image
+                </label>
+
+                {/* Image Preview */}
+                {formImageUrl && (
+                  <div className="relative w-24 h-28 bg-tile border border-hair overflow-hidden mx-auto my-2">
+                    <Image
+                      src={formImageUrl}
+                      alt="Garment preview"
+                      fill
+                      sizes="96px"
+                      className="object-cover"
+                      unoptimized
+                    />
+                  </div>
+                )}
+
+                {/* Upload Button */}
+                <div className="flex flex-col sm:flex-row items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageFileChange}
+                    className="hidden"
+                    id="admin-image-upload"
+                  />
+                  <label
+                    htmlFor="admin-image-upload"
+                    className="w-full sm:w-auto px-4 py-2 border border-hair bg-white hover:bg-tile text-ink text-center cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    {isUploadingImage ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    Upload Photo from Phone/PC
+                  </label>
+                  <span className="text-muted text-[10px]">or paste link below</span>
+                </div>
+
+                {/* URL input */}
+                <input
+                  type="text"
+                  placeholder="https://... or /images/5-sleeve/1.jpeg"
+                  value={formImageUrl}
+                  onChange={(e) => setFormImageUrl(e.target.value)}
+                  className="w-full bg-white border border-hair px-3 py-2 text-ink text-[11px] focus:outline-none focus:border-ink"
+                />
+              </div>
+
+              {/* Fabric Specification */}
+              <div>
+                <label className="block text-muted uppercase tracking-mono text-[10px] mb-1">
+                  Fabric & GSM
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 240 GSM Supercombed Heavy Cotton"
+                  value={formFabric}
+                  onChange={(e) => setFormFabric(e.target.value)}
+                  className="w-full bg-paper border border-hair px-3 py-2 text-ink focus:outline-none focus:border-ink"
+                />
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-muted uppercase tracking-mono text-[10px] mb-1">
+                  Fit & Cut Notes
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Boxy silhouette with tailored drop shoulders..."
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  className="w-full bg-paper border border-hair px-3 py-2 text-ink font-body text-xs focus:outline-none focus:border-ink"
+                />
+              </div>
+
+              {/* Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-hair">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddModalOpen(false);
+                    setEditingProduct(null);
+                  }}
+                  className="px-4 py-2.5 border border-hair text-muted hover:text-ink cursor-pointer uppercase tracking-mono"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-6 py-2.5 bg-ink text-white font-bold uppercase tracking-mono hover:bg-ink/90 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  )}
+                  {editingProduct ? "Save Changes" : "Publish Garment"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
