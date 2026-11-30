@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ProductCard } from "@/components/product/ProductCard";
-import { MOCK_PRODUCTS } from "@/lib/mock-data";
+import { useProductsStore } from "@/store/useProductsStore";
 
 export function NewArrivalsCarousel() {
-  const newArrivals = MOCK_PRODUCTS.filter((p) => p.is_new).concat(MOCK_PRODUCTS).slice(0, 6);
+  const products = useProductsStore((s) => s.products);
+  const activeProducts = products.filter((p) => p.is_active);
+  const newArrivals = activeProducts
+    .filter((p) => p.is_new)
+    .concat(activeProducts)
+    .slice(0, 6);
 
   return (
     <section className="py-8 sm:py-12 bg-white border-b border-hair">

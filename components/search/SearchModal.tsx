@@ -7,13 +7,15 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, ArrowRight, Clock, Trash2 } from "lucide-react";
 import { useUIStore } from "@/store/useUIStore";
-import { MOCK_PRODUCTS, MOCK_CATEGORIES } from "@/lib/mock-data";
+import { useProductsStore } from "@/store/useProductsStore";
+import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { formatPrice } from "@/lib/utils";
 import { Product } from "@/types";
 
 export function SearchModal() {
   const router = useRouter();
   const { isSearchOpen, closeSearch, recentSearches, addRecentSearch, clearRecentSearches } = useUIStore();
+  const allProducts = useProductsStore((s) => s.products);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Product[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,15 +40,16 @@ export function SearchModal() {
       return;
     }
     const q = query.toLowerCase().trim();
-    const hits = MOCK_PRODUCTS.filter(
+    const hits = allProducts.filter(
       (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q) ||
-        p.tags.some((t) => t.toLowerCase().includes(q)) ||
-        p.category?.name.toLowerCase().includes(q)
+        p.is_active &&
+        (p.name.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q) ||
+          p.tags.some((t) => t.toLowerCase().includes(q)) ||
+          p.category?.name?.toLowerCase().includes(q))
     );
     setResults(hits);
-  }, [query]);
+  }, [query, allProducts]);
 
   const handleSubmit = (searchQuery: string) => {
     const q = searchQuery.trim();

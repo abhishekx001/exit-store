@@ -10,6 +10,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { useUIStore } from "@/store/useUIStore";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useProductsStore } from "@/store/useProductsStore";
 import { formatPrice, buildWhatsAppLink } from "@/lib/utils";
 import { BRAND, BRAND_NAME, BRAND_RED } from "@/lib/brand";
 import { toast } from "sonner";
@@ -21,7 +22,12 @@ interface ProductDetailViewProps {
   relatedProducts: Product[];
 }
 
-export function ProductDetailView({ product, relatedProducts }: ProductDetailViewProps) {
+export function ProductDetailView({ product: initialProduct, relatedProducts }: ProductDetailViewProps) {
+  const liveProduct = useProductsStore((s) =>
+    s.products.find((p) => p.id === initialProduct.id || p.slug === initialProduct.slug)
+  );
+  const product = liveProduct || initialProduct;
+
   const router = useRouter();
   const [selectedSize, setSelectedSize] = useState<string>("M");
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);

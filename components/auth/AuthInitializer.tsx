@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useFavouritesStore } from "@/store/useFavouritesStore";
 import { useCartStore } from "@/store/useCartStore";
+import { useProductsStore } from "@/store/useProductsStore";
 
 export function AuthInitializer() {
   const setUser = useAuthStore((s) => s.setUser);
@@ -14,6 +15,9 @@ export function AuthInitializer() {
   const welcomedRef = useRef(false);
 
   useEffect(() => {
+    // 0. Fetch live catalog from Supabase
+    useProductsStore.getState().fetchProducts();
+
     const supabase = createClient();
     if (!supabase) return;
 

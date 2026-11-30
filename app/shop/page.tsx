@@ -4,7 +4,8 @@ import { useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ProductCard } from "@/components/product/ProductCard";
 import { FilterDrawer } from "@/components/shop/FilterDrawer";
-import { MOCK_PRODUCTS, MOCK_CATEGORIES } from "@/lib/mock-data";
+import { MOCK_CATEGORIES } from "@/lib/mock-data";
+import { useProductsStore } from "@/store/useProductsStore";
 import { SlidersHorizontal } from "lucide-react";
 
 function ShopContent() {
@@ -19,8 +20,10 @@ function ShopContent() {
   const [maxPrice, setMaxPrice] = useState<number | null>(initialMaxPrice);
   const [filterOpen, setFilterOpen] = useState(false);
 
+  const allProducts = useProductsStore((s) => s.products);
+
   const products = useMemo(() => {
-    let list = [...MOCK_PRODUCTS];
+    let list = allProducts.filter((p) => p.is_active);
 
     if (category && category !== "all") {
       if (category === "sale") {

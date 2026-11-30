@@ -11,10 +11,11 @@ import { ShopByPrice } from "@/components/home/ShopByPrice";
 import { ReelsRow } from "@/components/home/ReelsRow";
 import { TrustBar } from "@/components/home/TrustBar";
 import { ProductCard } from "@/components/product/ProductCard";
-import { MOCK_PRODUCTS } from "@/lib/mock-data";
+import { useProductsStore } from "@/store/useProductsStore";
 
 export default function HomePage() {
-  const trendingProducts = MOCK_PRODUCTS.slice(0, 8);
+  const products = useProductsStore((s) => s.products);
+  const trendingProducts = products.filter((p) => p.is_active).slice(0, 8);
 
   return (
     <div className="flex flex-col w-full bg-white text-ink">

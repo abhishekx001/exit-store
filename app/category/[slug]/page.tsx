@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { MOCK_CATEGORIES, getMockProducts } from "@/lib/mock-data";
 import { ProductCard } from "@/components/product/ProductCard";
+import { CategoryProductGrid } from "@/components/category/CategoryProductGrid";
 import { BRAND_NAME } from "@/lib/brand";
 
 interface CategoryPageProps {
@@ -54,17 +55,7 @@ export default function CategoryPage({ params }: CategoryPageProps) {
 
       {/* Grid: 2 columns mobile, 4 columns desktop */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-10 pt-6 sm:pt-10">
-        {products.length === 0 ? (
-          <div className="py-20 text-center font-mono text-xs text-muted">
-            No items currently available in this category.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-10">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        )}
+        <CategoryProductGrid categorySlug={categorySlug} initialProducts={products} />
       </div>
     </div>
   );
