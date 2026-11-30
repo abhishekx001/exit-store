@@ -24,7 +24,6 @@ interface ProductDetailViewProps {
 export function ProductDetailView({ product, relatedProducts }: ProductDetailViewProps) {
   const router = useRouter();
   const [selectedSize, setSelectedSize] = useState<string>("M");
-  const [selectedColor, setSelectedColor] = useState<string>("PITCH BLACK");
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [addedAnimation, setAddedAnimation] = useState(false);
@@ -67,13 +66,6 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
     (product.compare_at_price && product.compare_at_price > product.price
       ? Math.round(((product.compare_at_price - product.price) / product.compare_at_price) * 100)
       : null);
-
-  const colors = [
-    { name: "PITCH BLACK", hex: "#111111", isDark: true },
-    { name: "CHALK WHITE", hex: "#F5F5F3", isDark: false },
-    { name: "ASH GREY", hex: "#6F706F", isDark: true },
-    { name: "CRIMSON RED", hex: "#E10600", isDark: true },
-  ];
 
   const sizes = ["S", "M", "L", "XL", "XXL"];
 
@@ -195,39 +187,8 @@ export function ProductDetailView({ product, relatedProducts }: ProductDetailVie
             {/* Hairline Divider */}
             <div className="w-full h-px bg-hair" />
 
-            {/* Color Swatches (Exact Stitch spec) */}
-            <div className="flex flex-col px-4 sm:px-0 py-4 gap-2">
-              <span className="font-mono text-xs text-muted uppercase tracking-wider">
-                COLOR: <strong className="text-ink font-bold">{selectedColor}</strong>
-              </span>
-              <div className="flex items-center gap-3">
-                {colors.map((c) => {
-                  const isSelected = selectedColor === c.name;
-                  return (
-                    <button
-                      key={c.name}
-                      onClick={() => setSelectedColor(c.name)}
-                      aria-label={c.name}
-                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                        isSelected ? "ring-2 ring-ink ring-offset-2" : "border border-hair"
-                      }`}
-                      style={{ backgroundColor: c.hex }}
-                    >
-                      {isSelected && (
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            c.isDark ? "bg-white" : "bg-ink"
-                          }`}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Size Selector (Exact Stitch spec) */}
-            <div className="flex flex-col px-4 sm:px-0 pb-4 gap-2">
+            <div className="flex flex-col px-4 sm:px-0 py-4 gap-2">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs text-muted uppercase tracking-wider">
                   SELECT SIZE
