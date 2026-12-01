@@ -6,6 +6,7 @@
 export const DEFAULT_ADMIN_EMAILS = [
   "abishek96335451@gmail.com",
   "abhisheksanthosh0607@gmail.com",
+  "exitfashionstore@gmail.com",
 ];
 
 export function getAdminEmails(): string[] {
