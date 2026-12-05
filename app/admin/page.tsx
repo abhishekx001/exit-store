@@ -67,7 +67,8 @@ export default function AdminDashboardPage() {
   const [formCategory, setFormCategory] = useState("cat-5-sleeve");
   const [formFabric, setFormFabric] = useState("100% Heavy Cotton");
   const [formDescription, setFormDescription] = useState("");
-  const [formImageUrl, setFormImageUrl] = useState("");
+  const [formImages, setFormImages] = useState<string[]>([]);
+  const [newImageUrlInput, setNewImageUrlInput] = useState("");
   const [formSizes, setFormSizes] = useState<string[]>(["S", "M", "L", "XL"]);
   const [formInStock, setFormInStock] = useState(true);
   const [formSoldOutSizes, setFormSoldOutSizes] = useState<string[]>([]);
@@ -125,7 +126,8 @@ export default function AdminDashboardPage() {
     setFormCategory("cat-5-sleeve");
     setFormFabric("100% Heavyweight Compact Cotton");
     setFormDescription("Custom relaxed cut designed with tailored drop shoulders.");
-    setFormImageUrl("");
+    setFormImages([]);
+    setNewImageUrlInput("");
     setFormSizes(["S", "M", "L", "XL"]);
     setFormInStock(true);
     setFormSoldOutSizes([]);
@@ -140,7 +142,10 @@ export default function AdminDashboardPage() {
     setFormCategory(product.category_id || "cat-5-sleeve");
     setFormFabric(product.fabric || "");
     setFormDescription(product.description || "");
-    setFormImageUrl(product.images?.[0]?.url || "");
+    setFormImages(
+      product.images?.map((img) => img.url).filter(Boolean) || []
+    );
+    setNewImageUrlInput("");
 
     const existingSizes =
       product.variants && product.variants.length > 0
@@ -193,28 +198,65 @@ export default function AdminDashboardPage() {
   };
 
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image file (JPG, PNG, WEBP)");
+    const validFiles = files.filter((f) => f.type.startsWith("image/"));
+    if (validFiles.length === 0) {
+      toast.error("Please select valid image files (JPG, PNG, WEBP)");
       return;
     }
 
     try {
       setIsUploadingImage(true);
-      toast.info("Uploading image to Supabase Storage...", { duration: 3000 });
-      const publicUrl = await uploadProductImage(file);
-      setFormImageUrl(publicUrl);
-      toast.success("Image uploaded successfully!");
+      toast.info(
+        validFiles.length > 1
+          ? `Uploading ${validFiles.length} photos to Supabase Storage...`
+          : "Uploading image to Supabase Storage...",
+        { duration: 3000 }
+      );
+
+      const uploadedUrls: string[] = [];
+      for (const file of validFiles) {
+        const publicUrl = await uploadProductImage(file);
+        uploadedUrls.push(publicUrl);
+      }
+
+      setFormImages((prev) => [...prev, ...uploadedUrls]);
+      toast.success(
+        uploadedUrls.length > 1
+          ? `${uploadedUrls.length} photos uploaded successfully!`
+          : "Image uploaded successfully!"
+      );
     } catch (err: any) {
-      toast.error(`Image upload failed: ${err.message || "Storage error"}. You can also paste an image URL.`);
+      toast.error(
+        `Image upload failed: ${err.message || "Storage error"}. You can also paste an image URL.`
+      );
     } finally {
       setIsUploadingImage(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
     }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = newImageUrlInput.trim();
+    if (!trimmed) return;
+    setFormImages((prev) => [...prev, trimmed]);
+    setNewImageUrlInput("");
+  };
+
+  const handleRemoveImage = (index: number) => {
+    setFormImages((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleSetCoverImage = (index: number) => {
+    setFormImages((prev) => {
+      if (index <= 0 || index >= prev.length) return prev;
+      const selected = prev[index];
+      return [selected, ...prev.filter((_, idx) => idx !== index)];
+    });
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -234,7 +276,19 @@ export default function AdminDashboardPage() {
     }
 
     const compareNum = formComparePrice ? parseFloat(formComparePrice) : null;
-    const finalImageUrl = formImageUrl.trim() || "/images/5-sleeve/1.jpeg";
+    const pendingUrl = newImageUrlInput.trim();
+    const combinedUrls = pendingUrl
+      ? [...formImages, pendingUrl]
+      : [...formImages];
+    const finalUrls =
+      combinedUrls.length > 0 ? combinedUrls : ["/images/5-sleeve/1.jpeg"];
+
+    const builtImages = finalUrls.map((url, idx) => ({
+      id: `img-${Date.now()}-${idx}`,
+      url,
+      alt: formName.trim(),
+      sort_order: idx + 1,
+    }));
 
     // Order selected sizes consistently
     const orderedSizes = [
@@ -269,14 +323,7 @@ export default function AdminDashboardPage() {
           fabric: formFabric.trim(),
           description: formDescription.trim(),
           variants: builtVariants,
-          images: [
-            {
-              id: `img-${Date.now()}`,
-              url: finalImageUrl,
-              alt: formName.trim(),
-              sort_order: 1,
-            },
-          ],
+          images: builtImages,
         });
         setEditingProduct(null);
       } else {
@@ -289,14 +336,7 @@ export default function AdminDashboardPage() {
           fabric: formFabric.trim(),
           description: formDescription.trim(),
           variants: builtVariants,
-          images: [
-            {
-              id: `img-${Date.now()}`,
-              url: finalImageUrl,
-              alt: formName.trim(),
-              sort_order: 1,
-            },
-          ],
+          images: builtImages,
         });
         setIsAddModalOpen(false);
       }
@@ -1109,32 +1149,71 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              {/* Image Upload / URL Section */}
+              {/* Image Upload / URL Section (Multi-Image Gallery) */}
               <div className="border border-hair bg-paper p-4 space-y-3">
-                <label className="block text-ink font-bold uppercase tracking-mono text-[11px]">
-                  Garment Photography / Image
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-ink font-bold uppercase tracking-mono text-[11px]">
+                    Garment Photography ({formImages.length} {formImages.length === 1 ? "Photo" : "Photos"})
+                  </label>
+                  <span className="text-[10px] text-muted">
+                    #1 is main cover • #2 shows on hover
+                  </span>
+                </div>
 
-                {/* Image Preview */}
-                {formImageUrl && (
-                  <div className="relative w-24 h-28 bg-tile border border-hair overflow-hidden mx-auto my-2">
-                    <Image
-                      src={formImageUrl}
-                      alt="Garment preview"
-                      fill
-                      sizes="96px"
-                      className="object-cover"
-                      unoptimized
-                    />
+                {/* Multi-Image Preview Grid */}
+                {formImages.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-1">
+                    {formImages.map((url, idx) => (
+                      <div
+                        key={`${url}-${idx}`}
+                        className="relative group aspect-[4/5] bg-tile border border-hair overflow-hidden"
+                      >
+                        <Image
+                          src={url}
+                          alt={`Garment preview ${idx + 1}`}
+                          fill
+                          sizes="110px"
+                          className="object-cover"
+                          unoptimized
+                        />
+                        {/* Cover / Index Badge */}
+                        <div className="absolute top-1 left-1 z-10">
+                          {idx === 0 ? (
+                            <span className="px-1.5 py-0.5 bg-ink text-white text-[9px] font-bold uppercase">
+                              Cover
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleSetCoverImage(idx)}
+                              className="px-1.5 py-0.5 bg-white/90 hover:bg-ink hover:text-white text-ink text-[9px] font-bold uppercase border border-hair cursor-pointer transition-colors"
+                              title="Make this the main cover photo"
+                            >
+                              Set Cover
+                            </button>
+                          )}
+                        </div>
+                        {/* Remove Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveImage(idx)}
+                          className="absolute top-1 right-1 z-10 w-5 h-5 bg-white/90 hover:bg-red hover:text-white text-ink flex items-center justify-center border border-hair cursor-pointer transition-colors"
+                          title="Remove photo"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
 
-                {/* Upload Button */}
+                {/* Upload Multiple Button */}
                 <div className="flex flex-col sm:flex-row items-center gap-2">
                   <input
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
+                    multiple
                     onChange={handleImageFileChange}
                     className="hidden"
                     id="admin-image-upload"
@@ -1148,19 +1227,34 @@ export default function AdminDashboardPage() {
                     ) : (
                       <Upload className="w-3.5 h-3.5" />
                     )}
-                    Upload Photo from Phone/PC
+                    Upload Photos (Select 1 or More)
                   </label>
-                  <span className="text-muted text-[10px]">or paste link below</span>
+                  <span className="text-muted text-[10px]">or paste link &amp; add below</span>
                 </div>
 
-                {/* URL input */}
-                <input
-                  type="text"
-                  placeholder="https://... or /images/5-sleeve/1.jpeg"
-                  value={formImageUrl}
-                  onChange={(e) => setFormImageUrl(e.target.value)}
-                  className="w-full bg-white border border-hair px-3 py-2 text-ink text-[11px] focus:outline-none focus:border-ink"
-                />
+                {/* URL input + Add button */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="https://... or /images/5-sleeve/1.jpeg"
+                    value={newImageUrlInput}
+                    onChange={(e) => setNewImageUrlInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddImageUrl();
+                      }
+                    }}
+                    className="flex-1 bg-white border border-hair px-3 py-2 text-ink text-[11px] focus:outline-none focus:border-ink"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    className="px-3 py-2 border border-hair bg-white hover:bg-ink hover:text-white text-ink font-mono text-[11px] uppercase cursor-pointer transition-colors shrink-0"
+                  >
+                    + Add URL
+                  </button>
+                </div>
               </div>
 
               {/* Fabric Specification */}
