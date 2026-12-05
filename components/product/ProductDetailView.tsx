@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,8 +28,18 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
   );
   const product = liveProduct || initialProduct;
 
+  const availableVariants =
+    product.variants && product.variants.length > 0 ? product.variants : [];
+  const isOutOfStock =
+    availableVariants.length > 0 &&
+    availableVariants.every((v) => v.stock <= 0);
+  const defaultAvailableSize =
+    availableVariants.find((v) => v.stock > 0)?.size ||
+    availableVariants[0]?.size ||
+    "M";
+
   const router = useRouter();
-  const [selectedSize, setSelectedSize] = useState<string>("M");
+  const [selectedSize, setSelectedSize] = useState<string>(defaultAvailableSize);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [addedAnimation, setAddedAnimation] = useState(false);
@@ -43,9 +53,20 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
   const { user, openAuthModal } = useAuthStore();
   const favorited = isFavourite(product.id);
 
+  // Sync selectedSize when product variants change
+  useEffect(() => {
+    if (availableVariants.length === 0) return;
+    const match = availableVariants.find((v) => v.size === selectedSize);
+    if (!match || (match.stock <= 0 && !isOutOfStock)) {
+      setSelectedSize(defaultAvailableSize);
+    }
+  }, [availableVariants, defaultAvailableSize, isOutOfStock, selectedSize]);
+
   const selectedVariant =
-    product.variants.find((v) => v.size === selectedSize) ||
-    product.variants[0];
+    availableVariants.find((v) => v.size === selectedSize) ||
+    availableVariants[0];
+  const isSelectedSizeOutOfStock =
+    isOutOfStock || (selectedVariant ? selectedVariant.stock <= 0 : false);
 
   const handleToggleFav = () => {
     if (!user) {
@@ -56,6 +77,10 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
   };
 
   const handleAddToCart = () => {
+    if (isSelectedSizeOutOfStock) {
+      toast.error("This item is currently out of stock");
+      return;
+    }
     if (!user) {
       openAuthModal("bag");
       return;
@@ -72,8 +97,6 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
     (product.compare_at_price && product.compare_at_price > product.price
       ? Math.round(((product.compare_at_price - product.price) / product.compare_at_price) * 100)
       : null);
-
-  const sizes = ["S", "M", "L", "XL", "XXL"];
 
   return (
     <div className="min-h-screen pb-24 bg-white text-ink select-none">
@@ -162,9 +185,15 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
                 <h1 className="font-display font-black text-xl sm:text-2xl text-ink uppercase tracking-tight">
                   {product.name}
                 </h1>
-                <span className="px-2 py-0.5 rounded bg-red text-white font-mono text-[10px] uppercase font-bold flex-shrink-0">
-                  HOT
-                </span>
+                {isOutOfStock ? (
+                  <span className="px-2 py-0.5 rounded bg-ink text-white font-mono text-[10px] uppercase font-bold flex-shrink-0">
+                    OUT OF STOCK
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded bg-red text-white font-mono text-[10px] uppercase font-bold flex-shrink-0">
+                    HOT
+                  </span>
+                )}
               </div>
 
               {/* Price Row */}
@@ -207,24 +236,45 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
-                {sizes.map((s) => {
+              <div className="flex flex-wrap items-center gap-2">
+                {(availableVariants.length > 0
+                  ? availableVariants
+                  : [
+                      {
+                        id: "default-m",
+                        size: "Free Size",
+                        stock: isOutOfStock ? 0 : 15,
+                      },
+                    ]
+                ).map((variant) => {
+                  const s = variant.size;
                   const isSelected = selectedSize === s;
+                  const variantOutOfStock = variant.stock <= 0;
                   return (
                     <button
-                      key={s}
+                      key={variant.id || s}
+                      type="button"
+                      disabled={variantOutOfStock}
                       onClick={() => setSelectedSize(s)}
-                      className={`w-10 h-10 rounded-lg font-mono font-bold text-xs flex items-center justify-center transition-all ${
-                        isSelected
-                          ? "bg-ink text-white shadow-sm"
-                          : "bg-paper text-ink hover:bg-tile"
+                      className={`min-w-10 px-2.5 h-10 rounded-lg font-mono font-bold text-xs flex items-center justify-center transition-all ${
+                        variantOutOfStock
+                          ? "bg-paper text-muted/50 line-through border border-hair cursor-not-allowed"
+                          : isSelected
+                          ? "bg-ink text-white shadow-sm cursor-pointer"
+                          : "bg-paper text-ink hover:bg-tile cursor-pointer"
                       }`}
+                      title={variantOutOfStock ? `${s} is out of stock` : `Select size ${s}`}
                     >
                       {s}
                     </button>
                   );
                 })}
               </div>
+              {isOutOfStock && (
+                <span className="font-mono text-[11px] font-bold text-red uppercase tracking-wider">
+                  Currently Out of Stock
+                </span>
+              )}
             </div>
 
             {/* Hairline Divider */}
@@ -243,25 +293,37 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
                   />
                 </button>
 
-                <a
-                  href={buildWhatsAppLink(product.name, selectedSize, product.price)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 h-12 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-md active:scale-98 transition-all cursor-pointer"
-                  title="Direct 1-Click WhatsApp Booking"
-                >
-                  <MessageCircle className="w-5 h-5 fill-white text-white" />
-                  <span>ORDER NOW • {formatPrice(product.price)}</span>
-                </a>
+                {isSelectedSizeOutOfStock ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex-1 h-12 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-tile text-muted border border-hair cursor-not-allowed"
+                  >
+                    <span>OUT OF STOCK</span>
+                  </button>
+                ) : (
+                  <>
+                    <a
+                      href={buildWhatsAppLink(product.name, selectedSize, product.price)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 h-12 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-md active:scale-98 transition-all cursor-pointer"
+                      title="Direct 1-Click WhatsApp Booking"
+                    >
+                      <MessageCircle className="w-5 h-5 fill-white text-white" />
+                      <span>ORDER NOW • {formatPrice(product.price)}</span>
+                    </a>
 
-                <button
-                  onClick={handleAddToCart}
-                  className="h-12 px-5 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-paper hover:bg-tile text-ink border border-hair active:scale-98 transition-all cursor-pointer shrink-0"
-                  title="Add to Bag"
-                >
-                  <ShoppingBag className="w-4 h-4 text-ink" />
-                  <span>{addedAnimation ? "ADDED ✓" : "ADD TO BAG"}</span>
-                </button>
+                    <button
+                      onClick={handleAddToCart}
+                      className="h-12 px-5 rounded-lg font-mono font-bold text-xs uppercase flex items-center justify-center gap-2 bg-paper hover:bg-tile text-ink border border-hair active:scale-98 transition-all cursor-pointer shrink-0"
+                      title="Add to Bag"
+                    >
+                      <ShoppingBag className="w-4 h-4 text-ink" />
+                      <span>{addedAnimation ? "ADDED ✓" : "ADD TO BAG"}</span>
+                    </button>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center justify-between text-[11px] font-mono text-muted px-1">
@@ -350,20 +412,22 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
             </div>
 
             {/* Order on WhatsApp Link (Stitch spec) */}
-            <div className="flex items-center justify-between px-4 sm:px-0 py-3.5">
-              <a
-                href={buildWhatsAppLink(product.name, selectedSize)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-ink underline underline-offset-4 uppercase hover:text-red transition-colors"
-              >
-                <MessageCircle className="w-4 h-4 text-green" />
-                <span>Order on WhatsApp</span>
-              </a>
-              <span className="font-body text-[11px] text-muted">
-                Fast Courier Support
-              </span>
-            </div>
+            {!isOutOfStock && (
+              <div className="flex items-center justify-between px-4 sm:px-0 py-3.5">
+                <a
+                  href={buildWhatsAppLink(product.name, selectedSize)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-ink underline underline-offset-4 uppercase hover:text-red transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4 text-green" />
+                  <span>Order on WhatsApp</span>
+                </a>
+                <span className="font-body text-[11px] text-muted">
+                  Fast Courier Support
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -399,25 +463,37 @@ export function ProductDetailView({ product: initialProduct, relatedProducts }: 
             />
           </button>
 
-          <a
-            href={buildWhatsAppLink(product.name, selectedSize, product.price)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex-1 h-11 rounded-lg text-white font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] shadow-md"
-            title="Order Now on WhatsApp"
-          >
-            <MessageCircle className="w-4 h-4 fill-white text-white" />
-            <span>ORDER NOW • {formatPrice(product.price)}</span>
-          </a>
+          {isSelectedSizeOutOfStock ? (
+            <button
+              type="button"
+              disabled
+              className="flex-1 h-11 rounded-lg bg-tile text-muted font-mono font-bold text-xs uppercase border border-hair flex items-center justify-center cursor-not-allowed"
+            >
+              <span>OUT OF STOCK</span>
+            </button>
+          ) : (
+            <>
+              <a
+                href={buildWhatsAppLink(product.name, selectedSize, product.price)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 h-11 rounded-lg text-white font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] shadow-md"
+                title="Order Now on WhatsApp"
+              >
+                <MessageCircle className="w-4 h-4 fill-white text-white" />
+                <span>ORDER NOW • {formatPrice(product.price)}</span>
+              </a>
 
-          <button
-            onClick={handleAddToCart}
-            className="h-11 px-3.5 rounded-lg bg-paper hover:bg-tile text-ink font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-1.5 border border-hair shrink-0 shadow-xs"
-            title="Add to Bag"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>{addedAnimation ? "ADDED ✓" : "BAG"}</span>
-          </button>
+              <button
+                onClick={handleAddToCart}
+                className="h-11 px-3.5 rounded-lg bg-paper hover:bg-tile text-ink font-mono font-bold text-xs uppercase active:scale-95 transition-all flex items-center justify-center gap-1.5 border border-hair shrink-0 shadow-xs"
+                title="Add to Bag"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                <span>{addedAnimation ? "ADDED ✓" : "BAG"}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

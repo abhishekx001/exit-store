@@ -31,6 +31,10 @@ export function ProductCard({
     product.images[0]?.url || "/images/5-sleeve/1.jpeg";
   const hoverImage = product.images[1]?.url || primaryImage;
 
+  const isOutOfStock =
+    product.variants.length > 0 &&
+    product.variants.every((v) => v.stock <= 0);
+
   const handleToggleFav = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -44,12 +48,16 @@ export function ProductCard({
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (isOutOfStock) {
+      toast.error("This product is currently out of stock");
+      return;
+    }
     if (!user) {
       openAuthModal("bag");
       return;
     }
     const defaultVariant = product.variants.find((v) => v.stock > 0) || product.variants[0];
-    if (defaultVariant) {
+    if (defaultVariant && defaultVariant.stock > 0) {
       addItem(product, defaultVariant, 1);
       toast.success(`Added ${product.name} (${defaultVariant.size}) to bag`);
       openCart();
@@ -74,7 +82,9 @@ export function ProductCard({
             fill
             priority={priority}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
-            className="w-full h-full object-cover transition-opacity duration-300 group-hover:opacity-0"
+            className={`w-full h-full object-cover transition-opacity duration-300 group-hover:opacity-0 ${
+              isOutOfStock ? "opacity-60" : ""
+            }`}
           />
 
           {product.images.length > 1 && (
@@ -88,9 +98,13 @@ export function ProductCard({
           )}
         </Link>
 
-        {/* Top-Left Tag: Red NEW or Black HOT */}
+        {/* Top-Left Tag: OUT OF STOCK, Red NEW, or Black HOT */}
         <div className="absolute top-2 left-2 z-10">
-          {product.is_new ? (
+          {isOutOfStock ? (
+            <span className="px-1.5 py-0.5 rounded bg-ink/90 text-white font-mono text-[10px] uppercase font-bold tracking-wider">
+              OUT OF STOCK
+            </span>
+          ) : product.is_new ? (
             <span className="px-1.5 py-0.5 rounded bg-red text-white font-mono text-[10px] uppercase font-bold tracking-wider">
               NEW
             </span>
@@ -146,9 +160,9 @@ export function ProductCard({
         </div>
 
         {/* Size Availability Strip (Exact Stitch design: S • M • L • XL) */}
-        <div className="flex items-center gap-1 pt-0.5 text-muted font-mono text-[10px]">
+        <div className="flex flex-wrap items-center gap-1 pt-0.5 text-muted font-mono text-[10px]">
           {product.variants.map((v, i) => (
-            <span key={v.id} className="flex items-center gap-1">
+            <span key={v.id || v.size} className="flex items-center gap-1">
               <span className={v.stock > 0 ? "text-muted" : "line-through opacity-30"}>
                 {v.size}
               </span>
@@ -157,14 +171,24 @@ export function ProductCard({
           ))}
         </div>
 
-        {/* Enhanced Add to Bag Button in the Card */}
-        <button
-          onClick={handleQuickAdd}
-          className="mt-3 w-full h-10 px-4 rounded-md bg-ink hover:bg-black text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer shadow-sm hover:shadow-md"
-        >
-          <ShoppingBag className="w-4 h-4" />
-          <span>Add to Bag</span>
-        </button>
+        {/* Enhanced Add to Bag / Out of Stock Button in the Card */}
+        {isOutOfStock ? (
+          <button
+            type="button"
+            disabled
+            className="mt-3 w-full h-10 px-4 rounded-md bg-tile text-muted border border-hair font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center cursor-not-allowed"
+          >
+            <span>Out of Stock</span>
+          </button>
+        ) : (
+          <button
+            onClick={handleQuickAdd}
+            className="mt-3 w-full h-10 px-4 rounded-md bg-ink hover:bg-black text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer shadow-sm hover:shadow-md"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>Add to Bag</span>
+          </button>
+        )}
       </div>
     </article>
   );

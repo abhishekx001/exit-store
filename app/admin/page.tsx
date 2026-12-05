@@ -27,7 +27,15 @@ import {
   ArrowLeft,
   X,
   Loader2,
+  PackageCheck,
+  PackageX,
+  Check,
 } from "lucide-react";
+
+const TOP_SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL"];
+const WAIST_SIZE_OPTIONS = ["28", "30", "32", "34", "36", "38"];
+const OTHER_SIZE_OPTIONS = ["Free Size"];
+const ALL_SIZE_OPTIONS = [...TOP_SIZE_OPTIONS, ...WAIST_SIZE_OPTIONS, ...OTHER_SIZE_OPTIONS];
 
 export default function AdminDashboardPage() {
   const { user, signInWithGoogle, signOut, isLoading: authLoading } = useAuthStore();
@@ -38,6 +46,7 @@ export default function AdminDashboardPage() {
     updateProduct,
     deleteProduct,
     toggleProductActive,
+    toggleProductStock,
     seedMockProductsToSupabase,
     isSyncing,
   } = useProductsStore();
@@ -45,7 +54,7 @@ export default function AdminDashboardPage() {
   const [activeTab, setActiveTab] = useState<"products" | "orders" | "sync">("products");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "archived">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "archived" | "out_of_stock">("all");
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -59,6 +68,9 @@ export default function AdminDashboardPage() {
   const [formFabric, setFormFabric] = useState("100% Heavy Cotton");
   const [formDescription, setFormDescription] = useState("");
   const [formImageUrl, setFormImageUrl] = useState("");
+  const [formSizes, setFormSizes] = useState<string[]>(["S", "M", "L", "XL"]);
+  const [formInStock, setFormInStock] = useState(true);
+  const [formSoldOutSizes, setFormSoldOutSizes] = useState<string[]>([]);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -114,6 +126,9 @@ export default function AdminDashboardPage() {
     setFormFabric("100% Heavyweight Compact Cotton");
     setFormDescription("Custom relaxed cut designed with tailored drop shoulders.");
     setFormImageUrl("");
+    setFormSizes(["S", "M", "L", "XL"]);
+    setFormInStock(true);
+    setFormSoldOutSizes([]);
     setIsAddModalOpen(true);
   };
 
@@ -126,6 +141,55 @@ export default function AdminDashboardPage() {
     setFormFabric(product.fabric || "");
     setFormDescription(product.description || "");
     setFormImageUrl(product.images?.[0]?.url || "");
+
+    const existingSizes =
+      product.variants && product.variants.length > 0
+        ? Array.from(new Set(product.variants.map((v) => v.size)))
+        : ["S", "M", "L", "XL"];
+    const hasAnyStock =
+      !product.variants ||
+      product.variants.length === 0 ||
+      product.variants.some((v) => v.stock > 0);
+    const soldOutSizes =
+      hasAnyStock && product.variants
+        ? product.variants.filter((v) => v.stock <= 0).map((v) => v.size)
+        : [];
+
+    setFormSizes(existingSizes);
+    setFormInStock(hasAnyStock);
+    setFormSoldOutSizes(soldOutSizes);
+  };
+
+  const handleToggleSizeCheckbox = (size: string) => {
+    setFormSizes((prev) => {
+      if (prev.includes(size)) {
+        setFormSoldOutSizes((sPrev) => sPrev.filter((s) => s !== size));
+        return prev.filter((s) => s !== size);
+      }
+      return [...prev, size];
+    });
+  };
+
+  const handleToggleSingleSizeStock = (size: string) => {
+    setFormSoldOutSizes((prev) =>
+      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
+    );
+  };
+
+  const handleCategoryFormChange = (nextCat: string) => {
+    setFormCategory(nextCat);
+    if (!editingProduct) {
+      if (nextCat === "cat-pants") {
+        setFormSizes(["30", "32", "34", "36"]);
+        setFormSoldOutSizes([]);
+      } else if (
+        formSizes.length === 4 &&
+        ["30", "32", "34", "36"].every((s) => formSizes.includes(s))
+      ) {
+        setFormSizes(["S", "M", "L", "XL"]);
+        setFormSoldOutSizes([]);
+      }
+    }
   };
 
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -164,9 +228,33 @@ export default function AdminDashboardPage() {
       toast.error("Please enter a valid selling price");
       return;
     }
+    if (formSizes.length === 0) {
+      toast.error("Please select at least one available size");
+      return;
+    }
 
     const compareNum = formComparePrice ? parseFloat(formComparePrice) : null;
     const finalImageUrl = formImageUrl.trim() || "/images/5-sleeve/1.jpeg";
+
+    // Order selected sizes consistently
+    const orderedSizes = [
+      ...ALL_SIZE_OPTIONS.filter((s) => formSizes.includes(s)),
+      ...formSizes.filter((s) => !ALL_SIZE_OPTIONS.includes(s)),
+    ];
+
+    const prodKey = (editingProduct?.id || `PROD-${Date.now()}`).toUpperCase();
+    const builtVariants = orderedSizes.map((sz) => {
+      const existing = editingProduct?.variants.find((v) => v.size === sz);
+      const isAvailable = formInStock && !formSoldOutSizes.includes(sz);
+      return {
+        id: existing?.id || `var-${Date.now()}-${sz.toLowerCase().replace(/\s+/g, "")}`,
+        size: sz,
+        color: existing?.color || "Default",
+        color_hex: existing?.color_hex || "#000000",
+        sku: existing?.sku || `${prodKey}-${sz.replace(/\s+/g, "")}`,
+        stock: isAvailable ? (existing && existing.stock > 0 ? existing.stock : 15) : 0,
+      };
+    });
 
     setIsSubmitting(true);
 
@@ -180,6 +268,7 @@ export default function AdminDashboardPage() {
           category_id: formCategory,
           fabric: formFabric.trim(),
           description: formDescription.trim(),
+          variants: builtVariants,
           images: [
             {
               id: `img-${Date.now()}`,
@@ -199,6 +288,7 @@ export default function AdminDashboardPage() {
           category_id: formCategory,
           fabric: formFabric.trim(),
           description: formDescription.trim(),
+          variants: builtVariants,
           images: [
             {
               id: `img-${Date.now()}`,
@@ -248,10 +338,13 @@ export default function AdminDashboardPage() {
     const matchesCategory =
       selectedCategory === "all" || p.category_id === selectedCategory;
 
+    const isOutOfStock = p.variants.length > 0 && p.variants.every((v) => v.stock <= 0);
+
     const matchesStatus =
       statusFilter === "all" ||
       (statusFilter === "active" && p.is_active) ||
-      (statusFilter === "archived" && !p.is_active);
+      (statusFilter === "archived" && !p.is_active) ||
+      (statusFilter === "out_of_stock" && isOutOfStock);
 
     return matchesSearch && matchesCategory && matchesStatus;
   });
@@ -480,6 +573,7 @@ export default function AdminDashboardPage() {
                 <option value="all">All Statuses</option>
                 <option value="active">Active Only</option>
                 <option value="archived">Archived / Hidden</option>
+                <option value="out_of_stock">Out of Stock</option>
               </select>
             </div>
 
@@ -489,8 +583,9 @@ export default function AdminDashboardPage() {
                 <thead>
                   <tr className="border-b border-hair bg-paper font-mono text-[11px] text-muted uppercase tracking-mono">
                     <th className="py-3 px-4">Garment</th>
-                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Category & Sizes</th>
                     <th className="py-3 px-4">Price</th>
+                    <th className="py-3 px-4">Stock</th>
                     <th className="py-3 px-4">Visibility</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -498,13 +593,15 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-hair">
                   {filteredProducts.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-muted font-mono text-xs">
+                      <td colSpan={6} className="py-12 text-center text-muted font-mono text-xs">
                         No garments match the current filters.
                       </td>
                     </tr>
                   ) : (
                     filteredProducts.map((p) => {
                       const imgUrl = p.images?.[0]?.url || "/images/5-sleeve/1.jpeg";
+                      const isInStock =
+                        p.variants.length === 0 || p.variants.some((v) => v.stock > 0);
                       return (
                         <tr
                           key={p.id}
@@ -536,9 +633,29 @@ export default function AdminDashboardPage() {
                             </div>
                           </td>
 
-                          {/* Category */}
-                          <td className="py-3.5 px-4 font-mono text-[11px] text-ink capitalize">
-                            {p.category_id.replace("cat-", "").replace("-", " ")}
+                          {/* Category & Sizes */}
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-ink">
+                            <span className="capitalize block">
+                              {p.category_id.replace("cat-", "").replace("-", " ")}
+                            </span>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {p.variants && p.variants.length > 0 ? (
+                                p.variants.map((v) => (
+                                  <span
+                                    key={v.id || v.size}
+                                    className={`px-1.5 py-0.5 text-[9px] border ${
+                                      v.stock > 0
+                                        ? "border-hair bg-paper text-ink"
+                                        : "border-hair bg-tile text-muted line-through opacity-50"
+                                    }`}
+                                  >
+                                    {v.size}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="text-[10px] text-muted">No sizes</span>
+                              )}
+                            </div>
                           </td>
 
                           {/* Price */}
@@ -549,6 +666,29 @@ export default function AdminDashboardPage() {
                                 {formatPrice(p.compare_at_price)}
                               </span>
                             )}
+                          </td>
+
+                          {/* Stock Status Toggle */}
+                          <td className="py-3.5 px-4">
+                            <button
+                              onClick={() => toggleProductStock(p.id)}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono uppercase tracking-mono border transition-all cursor-pointer whitespace-nowrap ${
+                                isInStock
+                                  ? "bg-white border-hair text-ink hover:bg-tile"
+                                  : "bg-red/10 border-red/30 text-red font-bold hover:bg-red/20"
+                              }`}
+                              title="Click to toggle In Stock / Out of Stock"
+                            >
+                              {isInStock ? (
+                                <>
+                                  <PackageCheck className="w-3 h-3 text-green" /> In Stock
+                                </>
+                              ) : (
+                                <>
+                                  <PackageX className="w-3 h-3 text-red" /> Out of Stock
+                                </>
+                              )}
+                            </button>
                           </td>
 
                           {/* Status */}
@@ -774,7 +914,7 @@ export default function AdminDashboardPage() {
                 </label>
                 <select
                   value={formCategory}
-                  onChange={(e) => setFormCategory(e.target.value)}
+                  onChange={(e) => handleCategoryFormChange(e.target.value)}
                   className="w-full bg-paper border border-hair px-3 py-2.5 text-ink focus:outline-none focus:border-ink cursor-pointer"
                 >
                   {MOCK_CATEGORIES.map((c) => (
@@ -783,6 +923,190 @@ export default function AdminDashboardPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Stock Status & Size Checkboxes */}
+              <div className="border border-hair bg-paper p-4 space-y-4">
+                {/* Master In Stock / Out of Stock Button */}
+                <div>
+                  <label className="block text-ink font-bold uppercase tracking-mono text-[11px] mb-2">
+                    Inventory Stock Status
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFormInStock(true)}
+                      className={`py-2 px-3 border font-mono text-xs uppercase tracking-mono flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                        formInStock
+                          ? "bg-ink text-white border-ink font-bold shadow-xs"
+                          : "bg-white text-muted border-hair hover:text-ink"
+                      }`}
+                    >
+                      <PackageCheck className="w-3.5 h-3.5" />
+                      In Stock
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormInStock(false)}
+                      className={`py-2 px-3 border font-mono text-xs uppercase tracking-mono flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                        !formInStock
+                          ? "bg-red text-white border-red font-bold shadow-xs"
+                          : "bg-white text-muted border-hair hover:text-red"
+                      }`}
+                    >
+                      <PackageX className="w-3.5 h-3.5" />
+                      Out of Stock
+                    </button>
+                  </div>
+                </div>
+
+                {/* Available Sizes Checkboxes */}
+                <div className="pt-3 border-t border-hair/70 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="block text-ink font-bold uppercase tracking-mono text-[11px]">
+                      Available Sizes * (Only checked sizes show on site)
+                    </label>
+                    <div className="flex items-center gap-2 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormSizes(["S", "M", "L", "XL"]);
+                          setFormSoldOutSizes([]);
+                        }}
+                        className="underline text-muted hover:text-ink cursor-pointer"
+                      >
+                        S–XL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormSizes(["30", "32", "34", "36"]);
+                          setFormSoldOutSizes([]);
+                        }}
+                        className="underline text-muted hover:text-ink cursor-pointer"
+                      >
+                        30–36
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormSizes([]);
+                          setFormSoldOutSizes([]);
+                        }}
+                        className="underline text-muted hover:text-red cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Tops / Hoodies / Shirts Sizes */}
+                  <div>
+                    <span className="text-[10px] text-muted uppercase block mb-1.5">
+                      Apparel Sizes
+                    </span>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      {TOP_SIZE_OPTIONS.map((sz) => {
+                        const checked = formSizes.includes(sz);
+                        return (
+                          <label
+                            key={sz}
+                            className={`flex items-center justify-center gap-1.5 py-2 px-2 border cursor-pointer select-none transition-all ${
+                              checked
+                                ? "bg-ink text-white border-ink font-bold"
+                                : "bg-white text-ink border-hair hover:bg-tile"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => handleToggleSizeCheckbox(sz)}
+                              className="sr-only"
+                            />
+                            <span
+                              className={`w-3.5 h-3.5 border flex items-center justify-center text-[10px] ${
+                                checked
+                                  ? "border-white bg-white text-ink"
+                                  : "border-muted/50 bg-white"
+                              }`}
+                            >
+                              {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                            </span>
+                            <span>{sz}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Waist / Pants + Free Size */}
+                  <div>
+                    <span className="text-[10px] text-muted uppercase block mb-1.5">
+                      Waist / Pants &amp; One-Size
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {[...WAIST_SIZE_OPTIONS, ...OTHER_SIZE_OPTIONS].map((sz) => {
+                        const checked = formSizes.includes(sz);
+                        return (
+                          <label
+                            key={sz}
+                            className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 border cursor-pointer select-none transition-all ${
+                              checked
+                                ? "bg-ink text-white border-ink font-bold"
+                                : "bg-white text-ink border-hair hover:bg-tile"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => handleToggleSizeCheckbox(sz)}
+                              className="sr-only"
+                            />
+                            <span
+                              className={`w-3.5 h-3.5 border flex items-center justify-center text-[10px] ${
+                                checked
+                                  ? "border-white bg-white text-ink"
+                                  : "border-muted/50 bg-white"
+                              }`}
+                            >
+                              {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                            </span>
+                            <span>{sz}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Per-Size Stock Toggle (when In Stock is selected) */}
+                  {formInStock && formSizes.length > 0 && (
+                    <div className="pt-2 border-t border-hair/60">
+                      <span className="text-[10px] text-muted block mb-1.5">
+                        Optional: Tap a selected size to mark just that size Out of Stock
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ALL_SIZE_OPTIONS.filter((s) => formSizes.includes(s)).map((sz) => {
+                          const isSoldOut = formSoldOutSizes.includes(sz);
+                          return (
+                            <button
+                              key={sz}
+                              type="button"
+                              onClick={() => handleToggleSingleSizeStock(sz)}
+                              className={`px-2 py-1 text-[10px] border cursor-pointer transition-all ${
+                                isSoldOut
+                                  ? "border-red/40 bg-red/10 text-red line-through"
+                                  : "border-green/30 bg-green/10 text-green font-bold"
+                              }`}
+                              title={isSoldOut ? "Click to mark size In Stock" : "Click to mark size Sold Out"}
+                            >
+                              {sz} {isSoldOut ? "(Sold Out)" : "✓"}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Image Upload / URL Section */}

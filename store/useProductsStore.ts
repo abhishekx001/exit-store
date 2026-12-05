@@ -17,6 +17,7 @@ interface ProductsState {
   updateProduct: (id: string, updates: Partial<Product>) => Promise<boolean>;
   deleteProduct: (id: string) => Promise<boolean>;
   toggleProductActive: (id: string) => Promise<boolean>;
+  toggleProductStock: (id: string) => Promise<boolean>;
   seedMockProductsToSupabase: () => Promise<number>;
   resetToDefault: () => void;
 }
@@ -241,6 +242,55 @@ export const useProductsStore = create<ProductsState>()(
         }
 
         toast.success(nextState ? "Product is now LIVE" : "Product ARCHIVED / HIDDEN");
+        return true;
+      },
+
+      toggleProductStock: async (id) => {
+        const product = get().products.find((p) => p.id === id);
+        if (!product) return false;
+
+        const currentlyInStock =
+          product.variants.length > 0 && product.variants.some((v) => v.stock > 0);
+        const targetStock = currentlyInStock ? 0 : 15;
+
+        const nextVariants =
+          product.variants.length > 0
+            ? product.variants.map((v) => ({ ...v, stock: targetStock }))
+            : [
+                {
+                  id: `var-${Date.now()}-default`,
+                  size: "Free Size",
+                  color: "Default",
+                  color_hex: "#000000",
+                  sku: `${product.id}-FS`,
+                  stock: targetStock,
+                },
+              ];
+
+        set((state) => ({
+          products: state.products.map((p) =>
+            p.id === id ? { ...p, variants: nextVariants } : p
+          ),
+        }));
+
+        try {
+          const supabase = createClient();
+          if (supabase) {
+            await supabase
+              .from("products")
+              .update({
+                variants: nextVariants,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", id);
+          }
+        } catch (err) {
+          console.error("Error toggling stock status:", err);
+        }
+
+        toast.success(
+          currentlyInStock ? "Marked as OUT OF STOCK" : "Marked as IN STOCK"
+        );
         return true;
       },
 
