@@ -577,48 +577,182 @@ export default function AdminDashboardPage() {
         {activeTab === "products" && (
           <div className="space-y-6">
             {/* Filter Bar */}
-            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-paper p-3 border border-hair">
+            <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center justify-between bg-paper p-3 border border-hair">
               {/* Search */}
-              <div className="relative flex-1 min-w-[240px]">
+              <div className="relative w-full sm:flex-1">
                 <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Filter by name, fabric, or slug..."
+                  placeholder="Search name, fabric, or slug..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full bg-white border border-hair pl-9 pr-3 py-2 font-mono text-xs text-ink placeholder:text-muted focus:outline-none focus:border-ink"
                 />
               </div>
 
-              {/* Category Select */}
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="bg-white border border-hair px-3 py-2 font-mono text-xs text-ink focus:outline-none cursor-pointer"
-              >
-                <option value="all">All Categories ({products.length})</option>
-                {MOCK_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <div className="grid grid-cols-2 sm:flex gap-2.5">
+                {/* Category Select */}
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="w-full sm:w-auto bg-white border border-hair px-2.5 sm:px-3 py-2 font-mono text-xs text-ink focus:outline-none cursor-pointer"
+                >
+                  <option value="all">All Categories ({products.length})</option>
+                  {MOCK_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
 
-              {/* Status Select */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="bg-white border border-hair px-3 py-2 font-mono text-xs text-ink focus:outline-none cursor-pointer"
-              >
-                <option value="all">All Statuses</option>
-                <option value="active">Active Only</option>
-                <option value="archived">Archived / Hidden</option>
-                <option value="out_of_stock">Out of Stock</option>
-              </select>
+                {/* Status Select */}
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as any)}
+                  className="w-full sm:w-auto bg-white border border-hair px-2.5 sm:px-3 py-2 font-mono text-xs text-ink focus:outline-none cursor-pointer"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="active">Active Only</option>
+                  <option value="archived">Archived / Hidden</option>
+                  <option value="out_of_stock">Out of Stock</option>
+                </select>
+              </div>
             </div>
 
-            {/* Catalog Table */}
-            <div className="border border-hair bg-white overflow-x-auto shadow-subtle">
+            {/* Mobile Card List (Zero Horizontal Scroll) */}
+            <div className="md:hidden space-y-3">
+              {filteredProducts.length === 0 ? (
+                <div className="border border-hair bg-white py-12 text-center text-muted font-mono text-xs">
+                  No garments match the current filters.
+                </div>
+              ) : (
+                filteredProducts.map((p) => {
+                  const imgUrl = p.images?.[0]?.url || "/images/5-sleeve/1.jpeg";
+                  const isInStock =
+                    p.variants.length === 0 || p.variants.some((v) => v.stock > 0);
+                  return (
+                    <div
+                      key={p.id}
+                      className={`border border-hair bg-white p-3.5 space-y-3 shadow-subtle ${
+                        !p.is_active ? "opacity-70 bg-tile/20" : ""
+                      }`}
+                    >
+                      {/* Top: Photo + Details */}
+                      <div className="flex gap-3 items-start">
+                        <div className="relative w-16 h-20 bg-tile border border-hair overflow-hidden flex-shrink-0">
+                          <Image
+                            src={imgUrl}
+                            alt={p.name}
+                            fill
+                            sizes="64px"
+                            className="object-cover"
+                            unoptimized
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-bold text-ink text-sm leading-snug line-clamp-2">
+                              {p.name}
+                            </h3>
+                          </div>
+                          <span className="font-mono text-[10px] text-muted uppercase block mt-0.5">
+                            {p.category_id.replace("cat-", "").replace("-", " ")}
+                          </span>
+                          <div className="flex items-baseline gap-2 mt-1 font-mono">
+                            <span className="font-bold text-sm text-ink">
+                              {formatPrice(p.price)}
+                            </span>
+                            {p.compare_at_price && (
+                              <span className="line-through text-muted text-[11px]">
+                                {formatPrice(p.compare_at_price)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Sizes Strip */}
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {p.variants && p.variants.length > 0 ? (
+                          p.variants.map((v) => (
+                            <span
+                              key={v.id || v.size}
+                              className={`px-1.5 py-0.5 font-mono text-[10px] border ${
+                                v.stock > 0
+                                  ? "border-hair bg-paper text-ink"
+                                  : "border-hair bg-tile text-muted line-through opacity-50"
+                              }`}
+                            >
+                              {v.size}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="font-mono text-[10px] text-muted">No sizes</span>
+                        )}
+                      </div>
+
+                      {/* Action Row (Fits 100% inside mobile screen) */}
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-hair/60 font-mono text-[11px]">
+                        <button
+                          onClick={() => toggleProductStock(p.id)}
+                          className={`py-2 px-2 uppercase tracking-mono border flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                            isInStock
+                              ? "bg-white border-hair text-ink"
+                              : "bg-red/10 border-red/30 text-red font-bold"
+                          }`}
+                        >
+                          {isInStock ? (
+                            <>
+                              <PackageCheck className="w-3.5 h-3.5 text-green" /> In Stock
+                            </>
+                          ) : (
+                            <>
+                              <PackageX className="w-3.5 h-3.5 text-red" /> Out of Stock
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          onClick={() => toggleProductActive(p.id)}
+                          className={`py-2 px-2 uppercase tracking-mono border flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                            p.is_active
+                              ? "bg-green/10 border-green/30 text-green"
+                              : "bg-ink/5 border-hair text-muted"
+                          }`}
+                        >
+                          {p.is_active ? (
+                            <>
+                              <Eye className="w-3.5 h-3.5" /> Live
+                            </>
+                          ) : (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" /> Archived
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          onClick={() => handleOpenEditModal(p)}
+                          className="py-2 px-2 bg-ink text-white border border-ink uppercase tracking-mono flex items-center justify-center gap-1.5 cursor-pointer active:scale-98 font-bold"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" /> Edit Details
+                        </button>
+
+                        <button
+                          onClick={() => handleDelete(p.id, p.name)}
+                          className="py-2 px-2 border border-hair text-muted hover:text-red hover:border-red/40 uppercase tracking-mono flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Catalog Table */}
+            <div className="hidden md:block border border-hair bg-white overflow-x-auto shadow-subtle">
               <table className="w-full text-left border-collapse font-body text-xs">
                 <thead>
                   <tr className="border-b border-hair bg-paper font-mono text-[11px] text-muted uppercase tracking-mono">
@@ -876,31 +1010,37 @@ export default function AdminDashboardPage() {
 
       {/* ================= MODAL: ADD / EDIT GARMENT ================= */}
       {(isAddModalOpen || editingProduct) && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-hair w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 sm:p-8 animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-hair mb-6">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden">
+          <div className="bg-white border-t sm:border border-hair w-full max-w-xl h-[92dvh] sm:h-auto sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            {/* Sticky Modal Header */}
+            <div className="flex items-center justify-between px-4 py-3.5 sm:px-8 sm:py-5 border-b border-hair bg-white shrink-0">
               <div>
                 <span className="font-mono text-[10px] text-muted uppercase tracking-mono block">
                   {editingProduct ? "(Editing Existing Garment)" : "(New Product Drop)"}
                 </span>
-                <h2 className="font-display font-extrabold text-2xl uppercase tracking-tight text-ink">
+                <h2 className="font-display font-extrabold text-xl sm:text-2xl uppercase tracking-tight text-ink">
                   {editingProduct ? "Edit Garment Details" : "Add New Garment"}
                 </h2>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setIsAddModalOpen(false);
                   setEditingProduct(null);
                 }}
-                className="p-1 text-muted hover:text-ink cursor-pointer"
+                className="p-2 text-muted hover:text-ink cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleSaveProduct} className="space-y-4 font-mono text-xs">
+            {/* Scrollable Modal Form */}
+            <form
+              onSubmit={handleSaveProduct}
+              className="flex flex-col flex-1 overflow-hidden font-mono text-xs"
+            >
+              <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-8 sm:py-6 space-y-4">
               {/* Product Title */}
               <div>
                 <label className="block text-muted uppercase tracking-mono text-[10px] mb-1">
@@ -1233,7 +1373,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {/* URL input + Add button */}
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     placeholder="https://... or /images/5-sleeve/1.jpeg"
@@ -1245,12 +1385,12 @@ export default function AdminDashboardPage() {
                         handleAddImageUrl();
                       }
                     }}
-                    className="flex-1 bg-white border border-hair px-3 py-2 text-ink text-[11px] focus:outline-none focus:border-ink"
+                    className="w-full sm:flex-1 bg-white border border-hair px-3 py-2 text-ink text-[11px] focus:outline-none focus:border-ink"
                   />
                   <button
                     type="button"
                     onClick={handleAddImageUrl}
-                    className="px-3 py-2 border border-hair bg-white hover:bg-ink hover:text-white text-ink font-mono text-[11px] uppercase cursor-pointer transition-colors shrink-0"
+                    className="w-full sm:w-auto px-3 py-2 border border-hair bg-white hover:bg-ink hover:text-white text-ink font-mono text-[11px] uppercase cursor-pointer transition-colors shrink-0"
                   >
                     + Add URL
                   </button>
@@ -1284,23 +1424,24 @@ export default function AdminDashboardPage() {
                   className="w-full bg-paper border border-hair px-3 py-2 text-ink font-body text-xs focus:outline-none focus:border-ink"
                 />
               </div>
+              </div>
 
-              {/* Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-hair">
+              {/* Sticky Modal Footer */}
+              <div className="flex items-center justify-end gap-2.5 px-4 py-3 sm:px-8 sm:py-4 border-t border-hair bg-white shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setIsAddModalOpen(false);
                     setEditingProduct(null);
                   }}
-                  className="px-4 py-2.5 border border-hair text-muted hover:text-ink cursor-pointer uppercase tracking-mono"
+                  className="flex-1 sm:flex-none px-4 py-2.5 border border-hair text-muted hover:text-ink cursor-pointer uppercase tracking-mono text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2.5 bg-ink text-white font-bold uppercase tracking-mono hover:bg-ink/90 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                  className="flex-[2] sm:flex-none px-6 py-2.5 bg-ink text-white font-bold uppercase tracking-mono hover:bg-ink/90 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
